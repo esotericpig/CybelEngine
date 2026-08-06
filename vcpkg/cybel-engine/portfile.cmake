@@ -17,7 +17,7 @@ set(FEATURE_OPTIONS "")
 vcpkg_check_features(
     OUT_FEATURE_OPTIONS FEATURE_OPTIONS
     FEATURES
-      metrics CYBEL_USE_METRICS
+      metrics CYBEL_ENABLE_METRICS
 )
 
 if("gles" IN_LIST FEATURES)
@@ -29,7 +29,7 @@ endif()
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
     OPTIONS
-      -DCYBEL_OBJECT_LIB=OFF
+      -DCYBEL_BUILD_AS_OBJECT_LIB=OFF
       ${FEATURE_OPTIONS}
 )
 

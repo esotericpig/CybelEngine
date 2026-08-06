@@ -8,27 +8,31 @@
 #ifndef CYBEL_CYBEL_ENGINE_H_
 #define CYBEL_CYBEL_ENGINE_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
 #include "cybel/game.h"
-#include "cybel/asset/asset_man.h"
+#include "cybel/assets/asset_man.h"
 #include "cybel/audio/audio_player.h"
+#include "cybel/chrono/duration.h"
+#include "cybel/chrono/timer.h"
+#include "cybel/gfx/color.h"
 #include "cybel/gfx/image.h"
-#include "cybel/gfx/renderer.h"
-#include "cybel/input/input_man.h"
-#include "cybel/scene/scene.h"
-#include "cybel/scene/scene_man.h"
-#include "cybel/types/color.h"
-#include "cybel/types/duration.h"
-#include "cybel/types/frame_step.h"
-#include "cybel/types/size.h"
-#include "cybel/types/view_dimens.h"
-#include "cybel/util/file_sys.h"
-#include "cybel/util/timer.h"
+#include "cybel/io/file_sys.h"
+#include "cybel/math/size.h"
+#include "cybel/renderer/viewport.h"
+#include "cybel/scenes/scene_man.h"
+#include "cybel/text/text_util.h"
+#include "cybel/wraps/sdl.h"
 
 #include <atomic>
+#include <memory>
+#include <string>
+#include <type_traits>
+#include <utility>
 
 namespace cybel {
+
+struct SceneContext;
 
 class CybelEngine final {
 public:
@@ -73,12 +77,18 @@ public:
   CybelEngine(CybelEngine&& other) noexcept = delete;
   CybelEngine& operator=(CybelEngine&& other) noexcept = delete;
 
+  template <typename T,typename... Args>
+  void run(Args&&... args);
   void run(std::unique_ptr<Game> game);
   void request_stop();
   void nav_back_in_web();
 
   static void show_error(const std::string& error);
+  template <typename... Args>
+  static void show_error(std::format_string<Args...> error_fmt,Args&&... error_args);
   static void show_error(const std::string& title,const std::string& error);
+  template <typename... Args>
+  static void show_error(const std::string& title,std::format_string<Args...> error_fmt,Args&&... error_args);
 
   void sync_size(bool force = true);
   void resize(const Size2i& size,bool force = true);
@@ -112,11 +122,10 @@ public:
   AudioPlayer& audio();
   const AudioPlayer& audio() const;
 
-  const ViewDimens& dimens() const;
+  const Viewport& view() const;
   int target_fps() const;
   const Duration& target_dpf() const;
-  const Duration& dpf() const;
-  double delta_time() const;
+  const FrameDelta& delta() const;
   float avg_fps() const;
 
 private:
@@ -165,7 +174,7 @@ private:
   bool is_running_ = false;
   bool is_logic_running_ = true;
   Timer frame_timer_{};
-  FrameStep frame_step_{};
+  FrameDelta frame_delta_{};
 
   explicit CybelEngine(Config config);
 
@@ -174,7 +183,7 @@ private:
   static Size2i calc_scaled_view(const Size2i& view,float scale_factor,const Size2i& target_size);
   void init_gui(const Config& config);
   void init_gpu_context();
-  void check_versions();
+  void check_versions() const;
 
   bool run_frame();
 
@@ -199,6 +208,22 @@ private:
 
   static void show_error(const std::string& title,const std::string& error,SDL_Window* window);
 };
+
+template <typename T,typename... Args>
+void CybelEngine::run(Args&&... args) {
+  run(std::make_unique<T>(std::forward<Args>(args)...));
+}
+
+template <typename... Args>
+void CybelEngine::show_error(std::format_string<Args...> error_fmt,Args&&... error_args) {
+  show_error(TextUtil::fmt(error_fmt,std::forward<Args>(error_args)...));
+}
+
+template <typename... Args>
+void CybelEngine::show_error(const std::string& title,std::format_string<Args...> error_fmt,
+                             Args&&... error_args) {
+  show_error(title,TextUtil::fmt(error_fmt,std::forward<Args>(error_args)...));
+}
 
 } // namespace cybel
 #endif

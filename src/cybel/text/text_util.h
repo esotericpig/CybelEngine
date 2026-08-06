@@ -8,12 +8,14 @@
 #ifndef CYBEL_TEXT_TEXT_UTIL_H_
 #define CYBEL_TEXT_TEXT_UTIL_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include <format>
+#include <cstddef>
+#include <format> // IWYU pragma: export
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 namespace cybel {

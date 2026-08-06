@@ -8,10 +8,18 @@
 #ifndef CYBEL_UI_UI_FLEX_GRID_H_
 #define CYBEL_UI_UI_FLEX_GRID_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
+#include "cybel/math/pos.h"
+#include "cybel/math/size.h"
+#include "cybel/renderer/renderer.h"
 #include "cybel/ui/ui_layout.h"
 #include "cybel/ui/ui_node.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace cybel {
 
@@ -19,18 +27,18 @@ class UiFlexGrid : public UiNode {
 public:
   using boolish_t = std::int8_t; /// -1, 0, or 1.
 
-  struct GridStyle {
+  struct GridStyle final {
     int cols = -1;
     int rows = -1;
   };
 
-  struct GridStyles {
+  struct GridStyles final {
     GridStyle all{};
     GridStyle wide{};
     GridStyle tall{};
   };
 
-  struct DefaultCellStyle {
+  struct DefaultCellStyle final {
     boolish_t visible = -1;
     int padding = -1;
     float align = -1.0f;
@@ -38,13 +46,13 @@ public:
     float valign = -1.0f;
   };
 
-  struct DefaultCellStyles {
+  struct DefaultCellStyles final {
     DefaultCellStyle all{};
     DefaultCellStyle wide{};
     DefaultCellStyle tall{};
   };
 
-  struct CellStyle {
+  struct CellStyle final {
     boolish_t visible = -1;
     int colspan = -1;
     int rowspan = -1;
@@ -56,13 +64,13 @@ public:
     float valign = -1.0f;
   };
 
-  struct CellStyles {
+  struct CellStyles final {
     CellStyle all{};
     CellStyle wide{};
     CellStyle tall{};
   };
 
-  struct Cell {
+  struct Cell final {
     std::shared_ptr<UiNode> node{};
     CellStyles styles{};
 
@@ -96,7 +104,7 @@ public:
   const Cell* cell(std::size_t index) const;
 
 private:
-  struct RowData {
+  struct RowData final {
     float total_width_slices = 0.0f;
   };
 

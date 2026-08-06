@@ -10,7 +10,9 @@
 #include "cybel/text/rune_iterator.h"
 #include "cybel/text/rune_util.h"
 
+#include <algorithm>
 #include <cctype>
+#include <cstdint>
 
 namespace cybel {
 

@@ -2,18 +2,16 @@
 #include <cybel/cybel_engine.h>
 #include <cybel/game.h>
 
-#include <cybel/gfx/renderer.h>
-#include <cybel/scene/scene_context.h>
+#include <cybel/chrono/duration.h>
+#include <cybel/chrono/ticker.h>
+#include <cybel/core/cybel_error.h>
+#include <cybel/gfx/color.h>
+#include <cybel/math/size.h>
+#include <cybel/scenes/scene_context.h>
 #include <cybel/text/text_util.h>
-#include <cybel/types/color.h>
-#include <cybel/types/cybel_error.h>
-#include <cybel/types/duration.h>
-#include <cybel/types/frame_step.h>
-#include <cybel/types/size.h>
-#include <cybel/util/ticker.h>
 
 #include <iostream>
-#include <memory>
+#include <string>
 
 using namespace cybel;
 
@@ -22,7 +20,7 @@ public:
   void on_game_start([[maybe_unused]] CybelEngine& engine,SceneContext& ctx) override {
     ctx.assets.shrink_assets(); // No assets.
 
-    // Set to fullscreen if want.
+    // TODO: Set to fullscreen if want.
     //engine.set_fullscreen(true);
     //engine.set_cursor_visible(false);
 
@@ -33,20 +31,20 @@ public:
     print_stats(ctx);
   }
 
-  void update_scene_logic(const FrameStep& step,SceneContext& ctx) override {
-    if(print_stats_ticker.tick(step)) {
+  void update_scene_logic(const FrameDelta& delta,SceneContext& ctx) override {
+    if(print_stats_ticker_.tick(delta)) {
       print_stats(ctx);
     }
   }
 
 private:
   // Every 1s, print stats.
-  ChronoTicker print_stats_ticker{Duration::from_secs(1.0f),TickerFlag::kLoop | TickerFlag::kStart};
+  ChronoTicker print_stats_ticker_{Duration::from_secs(1.0f),TickerFlag::kLoop | TickerFlag::kStart};
 
   void print_stats(const SceneContext& ctx) {
     std::cout << TextUtil::fmt(
       "\r> Window Size: {:11} | FPS: {:8.2f}\t",
-      TextUtil::fmt("{}x{}",ctx.dimens.size.w,ctx.dimens.size.h),
+      TextUtil::fmt("{}x{}",ctx.view.size.w,ctx.view.size.h),
       ctx.engine.avg_fps()
     );
 
@@ -64,7 +62,7 @@ int main() {
     CybelEngine& engine = CybelEngine::init(CybelEngine::Config{
       .title = "00 Window | Cybel Engine",
 
-      // Make the window 50% of screen size, instead of using `size`.
+      // Make the window 50% of the screen size, instead of using `size`.
       .scale_factor = 0.50f,            // default: (not set)
       //.size = Size2i{800,600},        // default: 1600x900 (if `scale_factor` not set)
 
@@ -76,7 +74,7 @@ int main() {
       .clear_color = Color4f::kCopper,  // default: Black
     });
 
-    engine.run(std::make_unique<MyGame>());
+    engine.run<MyGame>();
   } catch(const CybelError& e) {
     CybelEngine::show_error(e.what());
     return 1;

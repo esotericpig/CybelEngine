@@ -7,9 +7,11 @@
 
 #include "image.h"
 
-#include "cybel/types/cybel_error.h"
+#include "cybel/core/cybel_error.h"
 
 #include <algorithm>
+#include <iostream>
+#include <utility>
 
 namespace cybel {
 

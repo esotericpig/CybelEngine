@@ -8,8 +8,11 @@
 #ifndef CYBEL_IO_TEXT_READER_BUF_H_
 #define CYBEL_IO_TEXT_READER_BUF_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
+#include "cybel/wraps/sdl.h"
+
+#include <cstddef>
 #include <filesystem>
 #include <streambuf>
 #include <vector>

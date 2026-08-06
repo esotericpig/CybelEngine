@@ -8,7 +8,7 @@
 #ifndef CYBEL_TEXT_RUNE_TOKEN_H_
 #define CYBEL_TEXT_RUNE_TOKEN_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
 #include "cybel/text/rune_util.h"
 

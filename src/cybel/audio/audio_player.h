@@ -8,11 +8,13 @@
 #ifndef CYBEL_AUDIO_AUDIO_PLAYER_H_
 #define CYBEL_AUDIO_AUDIO_PLAYER_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
 #include "cybel/audio/music.h"
 #include "cybel/audio/sound.h"
-#include "cybel/types/duration.h"
+#include "cybel/chrono/duration.h"
+
+#include <string>
 
 namespace cybel {
 

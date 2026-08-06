@@ -9,6 +9,8 @@
 
 #include "cybel/gfx/sprite.h"
 
+#include <algorithm>
+
 namespace cybel {
 
 SpriteAtlas::SpriteAtlas(AssetManKey,const Texture& texture,const Config& config)

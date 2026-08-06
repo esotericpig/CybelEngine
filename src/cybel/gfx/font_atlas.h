@@ -8,14 +8,17 @@
 #ifndef CYBEL_GFX_FONT_ATLAS_H_
 #define CYBEL_GFX_FONT_ATLAS_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/asset/asset_man_key.h"
+#include "cybel/assets/asset_man_key.h"
 #include "cybel/gfx/sprite_atlas.h"
 #include "cybel/gfx/texture.h"
-#include "cybel/types/pos.h"
-#include "cybel/types/size.h"
+#include "cybel/math/pos.h"
+#include "cybel/math/size.h"
 
+#include <cstddef>
+#include <initializer_list>
+#include <string_view>
 #include <unordered_map>
 
 namespace cybel {
@@ -36,9 +39,9 @@ public:
     Config& index_to_rune(std::string_view str);
     Config& index_to_rune(std::initializer_list<std::string_view> lines);
 
+  private:
     friend class FontAtlas;
 
-  private:
     SpriteAtlas::Config sprite_atlas_{};
     Size2i spacing_{};
 

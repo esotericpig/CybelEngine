@@ -8,9 +8,10 @@
 #ifndef CYBEL_UI_UI_TEXTURE_H_
 #define CYBEL_UI_UI_TEXTURE_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/asset/asset_types.h"
+#include "cybel/assets/asset_types.h"
+#include "cybel/renderer/renderer.h"
 #include "cybel/ui/ui_box_node.h"
 
 namespace cybel {

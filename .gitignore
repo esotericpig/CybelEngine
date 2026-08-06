@@ -1,5 +1,7 @@
 # Project files.
-/stock/
+stock/
+
+TODO.cpp
 
 # IDE files.
 .idea/*

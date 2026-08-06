@@ -7,16 +7,22 @@
 
 #include "texture.h"
 
-#include "cybel/gfx/gl_util.h"
-#include "cybel/types/cybel_error.h"
+#include "cybel/core/cybel_error.h"
+#include "cybel/renderer/gl_common.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <utility>
 
 namespace cybel {
 
 Texture::Texture(AssetManKey,const Image& image)
   : size_{image.size()} {
-  GlUtil::clear_errors();
+  GlCommon::clear_errors();
 
   const auto bypp = image.bytes_per_pixel();
   GLenum image_fmt = GL_RGBA;
@@ -71,8 +77,8 @@ Texture::Texture(AssetManKey,const Image& image)
   if(error != GL_NO_ERROR) {
     // Just eat the errors, so a blank texture is shown instead of crashing.
     std::cerr << "[WARN] Failed to gen/bind Texture for Image `" << image.id()
-              << "`: " << GlUtil::fetch_error_str(error) << '.' << std::endl;
-    GlUtil::clear_errors();
+              << "`: " << GlCommon::fetch_error_str(error) << '.' << std::endl;
+    GlCommon::clear_errors();
   }
 }
 
@@ -81,7 +87,7 @@ Texture::Texture(AssetManKey key,const Color4f& color)
 
 Texture::Texture(AssetManKey,const Size2i& size,const Color4f& color)
   : size_{std::max(size.w,1),std::max(size.h,1)} {
-  GlUtil::clear_errors();
+  GlCommon::clear_errors();
 
   const auto r = color.byte_r();
   const auto g = color.byte_g();
@@ -122,8 +128,8 @@ Texture::Texture(AssetManKey,const Size2i& size,const Color4f& color)
   if(error != GL_NO_ERROR) {
     // Just eat the errors, so a blank texture is shown instead of crashing.
     std::cerr << "[WARN] Failed to gen/bind Texture for Color " << color.to_byte_str()
-              << ": " << GlUtil::fetch_error_str(error) << '.' << std::endl;
-    GlUtil::clear_errors();
+              << ": " << GlCommon::fetch_error_str(error) << '.' << std::endl;
+    GlCommon::clear_errors();
   }
 }
 

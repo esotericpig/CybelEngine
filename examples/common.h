@@ -4,14 +4,18 @@
 
 #include <cybel/cybel_engine.h>
 
+#include <cybel/gfx/color.h>
+#include <cybel/math/size.h>
+
 #include <filesystem>
 #include <initializer_list>
+#include <string>
 #include <string_view>
 
-namespace cybel {
+namespace cybel::examples {
 
-auto example_config(std::string_view title) -> CybelEngine::Config;
-auto example_asset_dirs() -> std::initializer_list<std::filesystem::path>;
+inline auto example_config(std::string_view title) -> CybelEngine::Config;
+inline auto example_asset_dirs() -> std::initializer_list<std::filesystem::path>;
 
 inline auto example_config(std::string_view title) -> CybelEngine::Config {
   return CybelEngine::Config{

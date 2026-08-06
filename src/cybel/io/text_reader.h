@@ -8,11 +8,14 @@
 #ifndef CYBEL_IO_TEXT_READER_H_
 #define CYBEL_IO_TEXT_READER_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
 #include "cybel/io/text_reader_buf.h"
 
+#include <cstddef>
 #include <filesystem>
+#include <istream>
+#include <string>
 
 namespace cybel {
 
@@ -20,7 +23,7 @@ namespace cybel {
 /// Every line can be '\r', '\n', or "\r\n", instead of only one.
 ///
 /// NOTE: See limitations of TextReaderBuf before modifying this class.
-class TextReader {
+class TextReader final {
 public:
   explicit TextReader(const std::filesystem::path& file);
   explicit TextReader(const std::filesystem::path& file,std::size_t buffer_size);

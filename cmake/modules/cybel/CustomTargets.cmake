@@ -1,51 +1,62 @@
 ###
 # Functions:
-#   cybel_add_cppcheck_target(CXX_V : int?,ADD_CYBEL_DEFAULTS : bool?,ARGS : string[]?)
+#   cybel_add_cppcheck_target(ADD_CYBEL_DEFAULTS,NO_PROJECT,CXX_V : int?,ARGS : string[]?)
 #
 # @author Bradley Whited
 ###
 
+# TODO: cybel_add_appimage_target()
+# TODO: cybel_add_check_macos_bundle_target()
+# TODO: cybel_add_iwyu_target() with CMake script?
+# TODO: cybel_add_run_target()
+#       - Don't use in EkoScape, but just test it there once, or test in Cybel examples/.
+
 include_guard(GLOBAL)
 
-# Must enable `CMAKE_EXPORT_COMPILE_COMMANDS`.
-# Defaults to `cppcheck` or to `CMAKE_CXX_CPPCHECK` if set.
+# Adds custom target `cppcheck`.
 #
-# @arg CXX_V : int? - C++ version to use.
-#      - Example: CXX_V 20
-#      - Default: `CMAKE_CXX_STANDARD` if set.
-# @arg ADD_CYBEL_DEFAULTS : bool? - Add Cybel Engine's default suppressions.
+# Must enable `CMAKE_EXPORT_COMPILE_COMMANDS`.
+# Tries to use `find_program(CPPCHECK_EXE)` and falls back to `cppcheck` if not found/set.
+#
+# @arg ADD_CYBEL_DEFAULTS - Add Cybel Engine's default suppressions.
 #      - Useful if using Cybel Engine as a non-system library.
-# @arg ARGS : string[]? - Args to pass to Cppcheck.
+# @arg NO_PROJECT - Don't add `--project` option with `compile_commands.json`.
+# @arg CXX_V : int? - C++ version to use.
+#      - Default: `CMAKE_CXX_STANDARD` if set.
+#      - Example: CXX_V 20
+# @arg ARGS : string[]? - Options to pass to Cppcheck.
 #      - Example: ARGS --suppress=checkersReport --suppress=functionConst
 function(cybel_add_cppcheck_target)
   cmake_parse_arguments(PARSE_ARGV 0 arg
       # Flags.
-      "ADD_CYBEL_DEFAULTS"
+      "ADD_CYBEL_DEFAULTS;NO_PROJECT"
       # One-value opts.
       "CXX_V"
       # Multi-value opts.
       "ARGS"
   )
 
-  set(cppcheck_bin "cppcheck")
-  set(cppcheck_args "")
+  set(default_exe "cppcheck")
+  find_program(CPPCHECK_EXE NAMES "${default_exe}")
 
-  if(CMAKE_CXX_CPPCHECK)
-    set(cppcheck_bin "${CMAKE_CXX_CPPCHECK}")
+  if(NOT CPPCHECK_EXE)
+    set(CPPCHECK_EXE "${default_exe}")
   endif()
+
+  set(cppcheck_dir "${CMAKE_BINARY_DIR}/cppcheck")
+  set(cppcheck_build_dir "${cppcheck_dir}/build")
+
+  if(EXISTS "${CMAKE_BINARY_DIR}" AND NOT EXISTS "${cppcheck_build_dir}")
+    file(MAKE_DIRECTORY "${cppcheck_build_dir}")
+  endif()
+
+  set(cppcheck_args "")
 
   if(NOT arg_CXX_V AND CMAKE_CXX_STANDARD)
     set(arg_CXX_V "${CMAKE_CXX_STANDARD}")
   endif()
   if(arg_CXX_V)
     list(APPEND cppcheck_args "--std=c++${arg_CXX_V}")
-  endif()
-
-  set(bin_dir "${CMAKE_CURRENT_BINARY_DIR}")
-  set(cppcheck_dir "${bin_dir}/cppcheck")
-
-  if(EXISTS "${bin_dir}" AND NOT EXISTS "${cppcheck_dir}/build")
-    file(MAKE_DIRECTORY "${cppcheck_dir}/build")
   endif()
 
   list(APPEND cppcheck_args
@@ -55,7 +66,7 @@ function(cybel_add_cppcheck_target)
 
       "--relative-paths=${CMAKE_CURRENT_SOURCE_DIR}"
       "--checkers-report=${cppcheck_dir}/checkers_report.txt"
-      "--cppcheck-build-dir=${cppcheck_dir}/build"
+      "--cppcheck-build-dir=${cppcheck_build_dir}"
   )
 
   if(arg_ADD_CYBEL_DEFAULTS)
@@ -76,16 +87,19 @@ function(cybel_add_cppcheck_target)
     )
   endif()
 
-  list(APPEND cppcheck_args
-      ${arg_ARGS}
+  list(APPEND cppcheck_args ${arg_ARGS})
 
-#      "-I=${CMAKE_CURRENT_BINARY_DIR}/vcpkg_installed/${VCPKG_TARGET_TRIPLET}/include"
-#      "${SRC_DIR}"
-      "--project=${CMAKE_CURRENT_BINARY_DIR}/compile_commands.json"
-  )
+  if(NOT arg_NO_PROJECT)
+    list(APPEND cppcheck_args
+#        "-I=${CMAKE_BINARY_DIR}/vcpkg_installed/${VCPKG_TARGET_TRIPLET}/include"
+#        "-I=${CMAKE_CURRENT_BINARY_DIR}/vcpkg_installed/${VCPKG_TARGET_TRIPLET}/include"
+#        "${SRC_DIR}"
+        "--project=${CMAKE_BINARY_DIR}/compile_commands.json"
+    )
+  endif()
 
   add_custom_target(cppcheck
-      COMMAND "${cppcheck_bin}" ${cppcheck_args}
+      COMMAND "${CPPCHECK_EXE}" ${cppcheck_args}
       WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
       USES_TERMINAL
       VERBATIM

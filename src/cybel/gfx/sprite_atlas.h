@@ -8,14 +8,16 @@
 #ifndef CYBEL_GFX_SPRITE_ATLAS_H_
 #define CYBEL_GFX_SPRITE_ATLAS_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/asset/asset_man_key.h"
+#include "cybel/assets/asset_man_key.h"
 #include "cybel/gfx/texture.h"
-#include "cybel/types/pos.h"
-#include "cybel/types/size.h"
+#include "cybel/math/pos.h"
+#include "cybel/math/size.h"
+#include "cybel/wraps/opengl.h"
 
 #include <concepts>
+#include <cstddef>
 #include <vector>
 
 namespace cybel {

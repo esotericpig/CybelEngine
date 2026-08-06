@@ -8,11 +8,11 @@
 #ifndef CYBEL_VFX_PARTICLE_H_
 #define CYBEL_VFX_PARTICLE_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/types/color.h"
-#include "cybel/types/pos.h"
-#include "cybel/types/size.h"
+#include "cybel/gfx/color.h"
+#include "cybel/math/pos.h"
+#include "cybel/math/size.h"
 
 namespace cybel {
 

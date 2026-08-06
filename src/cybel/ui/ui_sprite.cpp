@@ -7,6 +7,8 @@
 
 #include "ui_sprite.h"
 
+#include "cybel/gfx/color.h"
+
 namespace cybel {
 
 UiSprite::UiSprite(asset_id_t id) noexcept

@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 
+# NOTE: Must set before project().
+option(CYBEL_ENABLE_LIBS "Enable external libs? (OFF to run standalone custom targets/scripts faster.)" ON)
+set(VCPKG_MANIFEST_INSTALL ${CYBEL_ENABLE_LIBS} CACHE BOOL "" FORCE)
+
 ###
 # @author Bradley Whited
 ###
@@ -13,19 +17,20 @@ project("CybelEngine"
 #===========================================
 # User Config
 #===========================================
-option(CYBEL_OBJECT_LIB "Build as an Object Library?" ON)
-option(CYBEL_USE_LIBS "Use external libs? (OFF for running standalone custom targets/scripts faster.)" ON)
-option(CYBEL_USE_CONFIG_PKGS
-    "Use CONFIG in find_package()? (ON to use vcpkg libs; OFF to use system libs only.)"
-    ON
+option(CYBEL_BUILD_AS_OBJECT_LIB "Build Cybel Engine as an Object Library?" ON)
+option(CYBEL_USE_SYSTEM_LIBS
+    "Use system libs instead of vcpkg libs? (OFF uses `CONFIG` in find_package().)"
+    OFF
 )
 
-option(CYBEL_BUILD_EXAMPLES "Build examples?" OFF)
-option(CYBEL_USE_SANITIZE "Use sanitizers in Debug build to detect memory leaks?" OFF)
-option(CYBEL_USE_METRICS "Use metrics, such as profiling and draw count?" OFF)
-
 set(CYBEL_RENDERER "GL" CACHE STRING "Desktop Renderer to use: GL or GLES.")
-set_property(CACHE CYBEL_RENDERER PROPERTY STRINGS "GL" "GLES")
+set_property(CACHE CYBEL_RENDERER PROPERTY STRINGS
+    "GL" "GLES"
+)
+option(CYBEL_BUILD_EXAMPLES "Build examples?" OFF)
+option(CYBEL_ENABLE_METRICS "Enable metrics, such as profiling and draw count?" OFF)
+option(CYBEL_USE_SANITIZERS "Use sanitizers in Debug build to detect memory leaks?" OFF)
+option(CYBEL_USE_PCH "Use pre-compiled headers?" ON)
 
 message("
 [CybelEngine::UserConfig]
@@ -33,14 +38,15 @@ message("
   VCPKG_CHAINLOAD_TOOLCHAIN_FILE: '${VCPKG_CHAINLOAD_TOOLCHAIN_FILE}'
   VCPKG_TARGET_TRIPLET:           '${VCPKG_TARGET_TRIPLET}'
 
-  CYBEL_OBJECT_LIB?               ${CYBEL_OBJECT_LIB}
-  CYBEL_USE_LIBS?                 ${CYBEL_USE_LIBS}
-  CYBEL_USE_CONFIG_PKGS?          ${CYBEL_USE_CONFIG_PKGS}
+  CYBEL_BUILD_AS_OBJECT_LIB?      ${CYBEL_BUILD_AS_OBJECT_LIB}
+  CYBEL_ENABLE_LIBS?              ${CYBEL_ENABLE_LIBS}
+  CYBEL_USE_SYSTEM_LIBS?          ${CYBEL_USE_SYSTEM_LIBS}
 
-  CYBEL_BUILD_EXAMPLES?           ${CYBEL_BUILD_EXAMPLES}
-  CYBEL_USE_SANITIZE?             ${CYBEL_USE_SANITIZE}
-  CYBEL_USE_METRICS?              ${CYBEL_USE_METRICS}
   CYBEL_RENDERER:                 '${CYBEL_RENDERER}'
+  CYBEL_BUILD_EXAMPLES?           ${CYBEL_BUILD_EXAMPLES}
+  CYBEL_ENABLE_METRICS?           ${CYBEL_ENABLE_METRICS}
+  CYBEL_USE_SANITIZERS?           ${CYBEL_USE_SANITIZERS}
+  CYBEL_USE_PCH?                  ${CYBEL_USE_PCH}
 ")
 
 #===========================================
@@ -49,13 +55,13 @@ message("
 set(CYBEL_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(CYBEL_CMAKE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-set(CYBEL_RENDERER_GL OFF)
-set(CYBEL_RENDERER_GLES OFF)
+set(CYBEL_USE_RENDERER_GL OFF)
+set(CYBEL_USE_RENDERER_GLES OFF)
 
 if(EMSCRIPTEN OR CYBEL_RENDERER STREQUAL "GLES")
-  set(CYBEL_RENDERER_GLES ON)
+  set(CYBEL_USE_RENDERER_GLES ON)
 elseif(CYBEL_RENDERER STREQUAL "GL")
-  set(CYBEL_RENDERER_GL ON)
+  set(CYBEL_USE_RENDERER_GL ON)
 else()
   message(FATAL_ERROR "Invalid CYBEL_RENDERER: '${CYBEL_RENDERER}'.")
 endif()
@@ -72,18 +78,18 @@ endif()
 # Build Config
 #===========================================
 set(CYBEL_CXX_V "20")
-set(CYBEL_SANITIZE_FLAGS "")
+set(CYBEL_SANITIZER_FLAGS "")
 set(CYBEL_FIND_PKG_CONFIG "")
 
-if(CYBEL_USE_SANITIZE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-  list(APPEND CYBEL_SANITIZE_FLAGS
+if(CYBEL_USE_SANITIZERS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  list(APPEND CYBEL_SANITIZER_FLAGS
       -O0 -g
       "-fsanitize=address,leak,undefined"
       -fno-omit-frame-pointer
   )
 endif()
 
-if(CYBEL_USE_CONFIG_PKGS)
+if(NOT CYBEL_USE_SYSTEM_LIBS)
   list(APPEND CYBEL_FIND_PKG_CONFIG CONFIG)
 endif()
 
@@ -102,7 +108,7 @@ set(CYBEL_INSTALL_CMAKE_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/CybelEngine")
 #===========================================
 # Project Setup
 #===========================================
-if(CYBEL_OBJECT_LIB)
+if(CYBEL_BUILD_AS_OBJECT_LIB)
   add_library(CybelEngine OBJECT)
 else()
   add_library(CybelEngine)
@@ -153,10 +159,10 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 target_compile_options(CybelEngine PRIVATE
-    $<$<CONFIG:Debug>:${CYBEL_SANITIZE_FLAGS}>
+    $<$<CONFIG:Debug>:${CYBEL_SANITIZER_FLAGS}>
 )
 target_link_options(CybelEngine PRIVATE
-    $<$<CONFIG:Debug>:${CYBEL_SANITIZE_FLAGS}>
+    $<$<CONFIG:Debug>:${CYBEL_SANITIZER_FLAGS}>
 )
 
 #===========================================
@@ -174,13 +180,13 @@ else() # Linux
   list(APPEND cybel_compile_defs CYBEL_PLATFORM_LINUX)
 endif()
 
-if(CYBEL_RENDERER_GL)
+if(CYBEL_USE_RENDERER_GL)
   list(APPEND cybel_compile_defs CYBEL_RENDERER_GL)
-elseif(CYBEL_RENDERER_GLES)
+elseif(CYBEL_USE_RENDERER_GLES)
   list(APPEND cybel_compile_defs CYBEL_RENDERER_GLES)
 endif()
 
-if(CYBEL_USE_METRICS)
+if(CYBEL_ENABLE_METRICS)
   list(APPEND cybel_compile_defs CYBEL_METRICS)
 endif()
 
@@ -191,7 +197,7 @@ target_compile_definitions(CybelEngine PUBLIC
 #===========================================
 # Libraries
 #===========================================
-if(CYBEL_USE_LIBS)
+if(CYBEL_ENABLE_LIBS)
   # See `vcpkg.json` & CMake config output for find_package()/link usage.
 
   if(NOT EMSCRIPTEN)
@@ -212,7 +218,7 @@ if(CYBEL_USE_LIBS)
     )
   endif()
 
-  if(CYBEL_RENDERER_GLES)
+  if(CYBEL_USE_RENDERER_GLES)
     find_package(glm ${CYBEL_FIND_PKG_CONFIG} REQUIRED)
 
     target_link_libraries(CybelEngine PUBLIC
@@ -224,6 +230,12 @@ endif()
 #===========================================
 # Source Code
 #===========================================
+if(CYBEL_USE_PCH)
+  target_precompile_headers(CybelEngine PRIVATE
+      "src/cybel/pch.h"
+  )
+endif()
+
 target_include_directories(CybelEngine PUBLIC
     "$<BUILD_INTERFACE:${CYBEL_SRC_DIR}>"
     "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
@@ -231,45 +243,45 @@ target_include_directories(CybelEngine PUBLIC
 target_sources(CybelEngine PRIVATE
     # @glob_src=src:src/
     "src/cybel/cybel_engine.cpp"
-    "src/cybel/asset/asset_loaders.cpp"
-    "src/cybel/asset/asset_man.cpp"
+    "src/cybel/assets/asset_loaders.cpp"
+    "src/cybel/assets/asset_man.cpp"
     "src/cybel/audio/audio_player.cpp"
     "src/cybel/audio/music.cpp"
     "src/cybel/audio/sound.cpp"
+    "src/cybel/chrono/timer.cpp"
+    "src/cybel/core/cybel_error.cpp"
+    "src/cybel/gfx/color.cpp"
     "src/cybel/gfx/font_atlas.cpp"
-    "src/cybel/gfx/gl_util.cpp"
     "src/cybel/gfx/image.cpp"
-    "src/cybel/gfx/renderer.cpp"
-    "src/cybel/gfx/renderer_gl.cpp"
-    "src/cybel/gfx/renderer_gles.cpp"
     "src/cybel/gfx/sprite.cpp"
     "src/cybel/gfx/sprite_atlas.cpp"
     "src/cybel/gfx/texture.cpp"
-    "src/cybel/input/game_ctrl.cpp"
-    "src/cybel/input/input_man.cpp"
-    "src/cybel/input/joystick.cpp"
-    "src/cybel/input/key_input.cpp"
+    "src/cybel/inputs/gamepad.cpp"
+    "src/cybel/inputs/input_man.cpp"
+    "src/cybel/inputs/joystick.cpp"
+    "src/cybel/inputs/key_input.cpp"
+    "src/cybel/io/file_sys.cpp"
     "src/cybel/io/text_reader.cpp"
     "src/cybel/io/text_reader_buf.cpp"
+    "src/cybel/math/rando.cpp"
     "src/cybel/metrics/metric_man.cpp"
-    "src/cybel/scene/scene_bag.cpp"
-    "src/cybel/scene/scene_man.cpp"
+    "src/cybel/renderer/gl_common.cpp"
+    "src/cybel/renderer/renderer.cpp"
+    "src/cybel/renderer/gl/gl_renderer.cpp"
+    "src/cybel/renderer/gles/gles_renderer.cpp"
+    "src/cybel/scenes/scene_bag.cpp"
+    "src/cybel/scenes/scene_man.cpp"
     "src/cybel/stubs/glew_stub.cpp"
     "src/cybel/text/rune_iterator.cpp"
     "src/cybel/text/rune_token.cpp"
     "src/cybel/text/rune_util.cpp"
     "src/cybel/text/rune_view.cpp"
     "src/cybel/text/text_util.cpp"
-    "src/cybel/types/color.cpp"
-    "src/cybel/types/cybel_error.cpp"
     "src/cybel/ui/ui_box_node.cpp"
     "src/cybel/ui/ui_flex_grid.cpp"
     "src/cybel/ui/ui_quad.cpp"
     "src/cybel/ui/ui_sprite.cpp"
     "src/cybel/ui/ui_texture.cpp"
-    "src/cybel/util/file_sys.cpp"
-    "src/cybel/util/rando.cpp"
-    "src/cybel/util/timer.cpp"
     "src/cybel/vfx/particle.cpp"
     # @glob_src
 )
@@ -277,7 +289,7 @@ target_sources(CybelEngine PRIVATE
 #===========================================
 # Install Setup
 #===========================================
-if(NOT CYBEL_OBJECT_LIB)
+if(NOT CYBEL_BUILD_AS_OBJECT_LIB)
   # See:
   # - https://cmake.org/cmake/help/latest/guide/importing-exporting/index.html#exporting-targets
   #
@@ -334,7 +346,7 @@ if(PROJECT_IS_TOP_LEVEL)
   include(cybel/CustomTargets)
 
   cybel_add_cppcheck_target(
-      CXX_V "${CYBEL_CXX_V}"
       ADD_CYBEL_DEFAULTS
+      CXX_V "${CYBEL_CXX_V}"
   )
 endif()

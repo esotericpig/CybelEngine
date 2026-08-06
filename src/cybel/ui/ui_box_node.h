@@ -8,8 +8,10 @@
 #ifndef CYBEL_UI_UI_BOX_NODE_H_
 #define CYBEL_UI_UI_BOX_NODE_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
+#include "cybel/math/pos.h"
+#include "cybel/math/size.h"
 #include "cybel/ui/ui_node.h"
 
 namespace cybel {

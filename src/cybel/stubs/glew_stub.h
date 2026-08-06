@@ -8,7 +8,9 @@
 #ifndef CYBEL_STUBS_GLEW_STUB_H_
 #define CYBEL_STUBS_GLEW_STUB_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
+
+#include "cybel/wraps/opengl.h"
 
 #if !defined(GLEW_VERSION)
 

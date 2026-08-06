@@ -9,6 +9,8 @@
 
 #include "cybel/text/rune_view.h"
 
+#include <utility>
+
 namespace cybel {
 
 FontAtlas::FontAtlas(AssetManKey key,const Texture& texture,const Config& config)
@@ -39,7 +41,7 @@ const Size2i& FontAtlas::spacing() const { return spacing_; }
 
 std::size_t FontAtlas::rune_index(char32_t rune) const {
   const auto it = rune_to_index_.find(rune);
-  if(it == rune_to_index_.end()) [[unlikely]] { return default_index_; }
+  if(it == rune_to_index_.cend()) [[unlikely]] { return default_index_; }
 
   return it->second;
 }

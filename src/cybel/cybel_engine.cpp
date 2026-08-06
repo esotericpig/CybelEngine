@@ -7,18 +7,19 @@
 
 #include "cybel_engine.h"
 
-#include "cybel/gfx/gl_util.h"
-#include "cybel/gfx/gpu_context_key.h"
+#include "cybel/core/cybel_error.h"
 #include "cybel/metrics/metric_man.h"
-#include "cybel/scene/scene_context.h"
-#include "cybel/text/text_util.h"
-#include "cybel/types/cybel_error.h"
+#include "cybel/renderer/gl_common.h"
+#include "cybel/renderer/gpu_context_key.h"
+#include "cybel/scenes/scene_context.h"
+#include "cybel/wraps/emscripten.h" // IWYU pragma: keep
+#include "cybel/wraps/opengl.h" // IWYU pragma: keep
 
-#if defined(CYBEL_RENDERER_GLES)
-  #include "cybel/gfx/renderer_gles.h"
-#else // CYBEL_RENDERER_GL
-  #include "cybel/gfx/renderer_gl.h"
-#endif
+#include <cmath>
+#include <cstddef>
+#include <iostream>
+#include <string_view>
+#include <vector>
 
 namespace cybel {
 
@@ -68,22 +69,17 @@ CybelEngine::CybelEngine(Config config)
   check_versions();
 
   audio_player_ = std::make_unique<AudioPlayer>(config.music_types);
+
   file_sys_ = std::unique_ptr<FileSys>(new FileSys{});
   asset_man_ = std::make_unique<AssetMan>(audio_player_->is_alive());
-
-#if defined(CYBEL_RENDERER_GLES)
-  renderer_ = std::make_unique<RendererGles>(config.size,config.target_size,config.clear_color);
-#else // CYBEL_RENDERER_GL
-  renderer_ = std::make_unique<RendererGl>(config.size,config.target_size,config.clear_color);
-#endif
-
+  renderer_ = Renderer::build(config.size,config.target_size,config.clear_color);
   input_man_ = std::make_unique<InputMan>([this](auto id) { on_input_event(id); });
 
-  scene_ctx_ = std::unique_ptr<SceneContext>(new SceneContext{
+  scene_ctx_ = std::make_unique<SceneContext>(SceneContext{
     .engine = *this,
     .scenes = scene_man_,
     .assets = *asset_man_,
-    .dimens = renderer_->dimens(),
+    .view = renderer_->view(),
     .audio = *audio_player_,
   });
 }
@@ -203,14 +199,14 @@ void CybelEngine::init_gpu_context() {
   const GLenum error = glewInit();
 
   if(error != GLEW_OK) {
-    throw CybelError{"Failed to init OpenGL GLEW [{}]: {}.",error,GlUtil::glew_error_str(error)};
+    throw CybelError{"Failed to init OpenGL GLEW [{}]: {}.",error,GlCommon::glew_error_str(error)};
   }
 
   set_vsync(is_vsync_);
-  GlUtil::clear_errors(); // Mainly for WebGL context restored.
+  GlCommon::clear_errors(); // Mainly for WebGL context restored.
 }
 
-void CybelEngine::check_versions() {
+void CybelEngine::check_versions() const {
 #if defined(__EMSCRIPTEN__)
   // Output Emscripten version because different/newer versions can break the build,
   // and Emscripten doesn't store the version anywhere in the generated files.
@@ -239,7 +235,7 @@ void CybelEngine::check_versions() {
 
 void CybelEngine::run(std::unique_ptr<Game> game) {
   if(!game) { throw CybelError{"`game` is null."}; }
-  if(game_) { throw CybelError{"A Game is already set/running."}; }
+  if(game_) { throw CybelError{"Game is already set/running."}; }
 
   game_ = std::move(game);
   is_running_ = true;
@@ -293,8 +289,8 @@ bool CybelEngine::run_frame() {
     if(!is_running_) { return false; }
 
     if(is_logic_running_) {
-      game_->update_scene_logic(frame_step_,*scene_ctx_);
-      scene_man_.curr_scene().update_scene_logic(frame_step_,*scene_ctx_);
+      game_->update_scene_logic(frame_delta_,*scene_ctx_);
+      scene_man_.curr_scene().update_scene_logic(frame_delta_,*scene_ctx_);
       scene_man_.commit_pending();
     }
 
@@ -469,7 +465,7 @@ void CybelEngine::sync_size(bool force) {
 }
 
 void CybelEngine::resize(const Size2i& size,bool force) {
-  if(!force && size == renderer_->dimens().size) {
+  if(!force && size == renderer_->view().size) {
     return; // Size didn't change.
   }
 
@@ -485,12 +481,13 @@ void CybelEngine::start_frame_timer() {
 void CybelEngine::stop_frame_timer() {
   frame_timer_.sleep_for_fps(target_dpf_);
 
-  frame_step_.dpf = frame_timer_.pause();
-  frame_step_.delta_time = frame_step_.dpf.secs(); // Delta time should be in fractional seconds.
+  frame_delta_.duration = frame_timer_.pause();
+  frame_delta_.time_high = frame_delta_.duration.secs(); // Delta time should be in fractional seconds.
+  frame_delta_.time = static_cast<float>(frame_delta_.time_high);
 
   // Exponential Moving Average (EMA) to reduce the effects of hiccups,
   // instead of a typical average: avg = (avg + fps) / 2.
-  avg_fps_ = MetricMan::calc_exp_mov_avg(avg_fps_,static_cast<float>(frame_step_.dpf.fps()));
+  avg_fps_ = MetricMan::calc_exp_mov_avg(avg_fps_,static_cast<float>(frame_delta_.duration.fps()));
 }
 
 void CybelEngine::handle_events() {
@@ -629,15 +626,13 @@ AudioPlayer& CybelEngine::audio() { return *audio_player_; }
 
 const AudioPlayer& CybelEngine::audio() const { return *audio_player_; }
 
-const ViewDimens& CybelEngine::dimens() const { return renderer_->dimens(); }
+const Viewport& CybelEngine::view() const { return renderer_->view(); }
 
 int CybelEngine::target_fps() const { return target_fps_; }
 
 const Duration& CybelEngine::target_dpf() const { return target_dpf_; }
 
-const Duration& CybelEngine::dpf() const { return frame_step_.dpf; }
-
-double CybelEngine::delta_time() const { return frame_step_.delta_time; }
+const FrameDelta& CybelEngine::delta() const { return frame_delta_; }
 
 float CybelEngine::avg_fps() const { return avg_fps_; }
 

@@ -7,7 +7,9 @@
 
 #include "music.h"
 
-#include "cybel/types/cybel_error.h"
+#include "cybel/core/cybel_error.h"
+
+#include <utility>
 
 namespace cybel {
 

@@ -7,6 +7,9 @@
 
 #include "particle.h"
 
+#include <algorithm>
+#include <utility>
+
 namespace cybel {
 
 Particle& Particle::birth() { return age_by(0.0f); }

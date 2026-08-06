@@ -8,9 +8,10 @@
 #ifndef CYBEL_AUDIO_SOUND_H_
 #define CYBEL_AUDIO_SOUND_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/asset/asset_man_key.h"
+#include "cybel/assets/asset_man_key.h"
+#include "cybel/wraps/sdl.h"
 
 #include <filesystem>
 

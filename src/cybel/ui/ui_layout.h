@@ -8,7 +8,9 @@
 #ifndef CYBEL_UI_UI_LAYOUT_H_
 #define CYBEL_UI_UI_LAYOUT_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
+
+#include <cstdint>
 
 namespace cybel {
 

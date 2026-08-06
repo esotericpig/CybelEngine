@@ -8,16 +8,15 @@
 #ifndef CYBEL_UI_UI_QUAD_H_
 #define CYBEL_UI_UI_QUAD_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/types/color.h"
+#include "cybel/gfx/color.h"
+#include "cybel/renderer/renderer.h"
 #include "cybel/ui/ui_box_node.h"
 
 namespace cybel {
 
-/**
- * Mainly used for testing/debugging purposes.
- */
+/// Mainly used for testing/debugging purposes.
 class UiQuad : public UiBoxNode {
 public:
   Color4f color{};

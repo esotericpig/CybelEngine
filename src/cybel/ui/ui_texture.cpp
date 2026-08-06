@@ -7,6 +7,8 @@
 
 #include "ui_texture.h"
 
+#include "cybel/gfx/color.h"
+
 namespace cybel {
 
 UiTexture::UiTexture(asset_id_t id) noexcept

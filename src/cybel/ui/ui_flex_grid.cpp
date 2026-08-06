@@ -7,6 +7,10 @@
 
 #include "ui_flex_grid.h"
 
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
 namespace cybel {
 
 UiFlexGrid::UiFlexGrid(const GridStyles& grid_styles,const DefaultCellStyles& default_cell_styles) noexcept

@@ -8,12 +8,16 @@
 #ifndef CYBEL_METRICS_METRIC_MAN_H_
 #define CYBEL_METRICS_METRIC_MAN_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/types/duration.h"
-#include "cybel/util/timer.h"
+#include "cybel/chrono/duration.h"
+#include "cybel/chrono/timer.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #if defined(CYBEL_METRICS)
@@ -60,9 +64,9 @@ public:
     ScopeProfiler(ScopeProfiler&& other) noexcept = default;
     ScopeProfiler& operator=(ScopeProfiler&& other) noexcept = default;
 
+  private:
     friend class MetricMan;
 
-  private:
     explicit ScopeProfiler(MetricMan& metric_man,std::size_t id);
 
     std::reference_wrapper<MetricMan> metric_man_;

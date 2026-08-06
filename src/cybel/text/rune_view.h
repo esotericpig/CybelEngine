@@ -8,11 +8,15 @@
 #ifndef CYBEL_TEXT_RUNE_VIEW_H_
 #define CYBEL_TEXT_RUNE_VIEW_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
+// IWYU pragma: begin_exports
 #include "cybel/text/rune_iterator.h"
+#include "cybel/text/rune_token.h"
+// IWYU pragma: end_exports
 
 #include <ranges>
+#include <string_view>
 
 namespace cybel {
 

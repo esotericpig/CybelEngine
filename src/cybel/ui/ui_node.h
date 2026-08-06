@@ -8,11 +8,13 @@
 #ifndef CYBEL_UI_UI_NODE_H_
 #define CYBEL_UI_UI_NODE_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/gfx/renderer.h"
-#include "cybel/types/pos.h"
-#include "cybel/types/size.h"
+#include "cybel/math/pos.h"
+#include "cybel/math/size.h"
+#include "cybel/renderer/renderer.h"
+
+#include <memory>
 
 namespace cybel {
 
@@ -22,7 +24,7 @@ public:
   virtual ~UiNode() noexcept = default;
 
   virtual void resize(const Pos3i& pos,const Size2i& size);
-  void resize(const Size2i& size) { resize(Pos3i{},size); }
+  void resize(const Size2i& size);
   virtual void draw(Renderer& ren);
 
 protected:
@@ -36,6 +38,8 @@ protected:
 inline auto kUiSpacer = std::make_shared<UiNode>();
 
 inline void UiNode::resize(const Pos3i&,const Size2i&) {}
+
+inline void UiNode::resize(const Size2i& size) { resize(Pos3i{},size); }
 
 inline void UiNode::draw(Renderer&) {}
 

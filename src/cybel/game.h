@@ -8,15 +8,18 @@
 #ifndef CYBEL_GAME_H_
 #define CYBEL_GAME_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/scene/scene.h"
-#include "cybel/scene/scene_bag.h"
-#include "cybel/scene/scene_types.h"
+// IWYU pragma: begin_exports
+#include "cybel/scenes/scene.h"
+#include "cybel/scenes/scene_bag.h"
+#include "cybel/scenes/scene_types.h"
+// IWYU pragma: end_exports
 
 namespace cybel {
 
 class CybelEngine;
+struct SceneContext;
 
 class Game : public Scene {
 public:
@@ -27,9 +30,7 @@ public:
 
 inline void Game::on_game_start(CybelEngine&,SceneContext&) {}
 
-inline SceneBag Game::build_scene(scene_id_t,SceneContext&) {
-  return SceneBag{};
-}
+inline SceneBag Game::build_scene(scene_id_t,SceneContext&) { return SceneBag{}; }
 
 } // namespace cybel
 #endif

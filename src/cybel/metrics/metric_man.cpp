@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <compare>
 #include <iostream>
 
 namespace cybel {
@@ -76,15 +77,15 @@ void MetricMan::end_profile(std::size_t id) {
   assert(id < profilers_.size());
 
   auto& profiler = profilers_[id];
-  const auto& dur = profiler.timer.pause();
+  const auto& duration = profiler.timer.pause();
 
-  profiler.total += dur;
+  profiler.total += duration;
   ++profiler.count;
-  profiler.em_avg = calc_exp_mov_avg(profiler.em_avg,dur);
+  profiler.em_avg = calc_exp_mov_avg(profiler.em_avg,duration);
 
-  profiler.life_total += dur;
+  profiler.life_total += duration;
   ++profiler.life_count;
-  profiler.life_em_avg = calc_exp_mov_avg(profiler.life_em_avg,dur);
+  profiler.life_em_avg = calc_exp_mov_avg(profiler.life_em_avg,duration);
 }
 
 void MetricMan::inc_count(std::size_t id,std::uint32_t count) {

@@ -8,10 +8,11 @@
 #ifndef CYBEL_TEXT_RUNE_ITERATOR_H_
 #define CYBEL_TEXT_RUNE_ITERATOR_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/text/rune_token.h"
+#include "cybel/text/rune_token.h" // IWYU pragma: export
 
+#include <compare>
 #include <cstddef>
 #include <iterator>
 #include <string_view>

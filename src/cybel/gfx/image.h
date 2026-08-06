@@ -8,14 +8,17 @@
 #ifndef CYBEL_GFX_IMAGE_H_
 #define CYBEL_GFX_IMAGE_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
 
-#include "cybel/asset/asset_man_key.h"
-#include "cybel/types/color.h"
-#include "cybel/types/size.h"
+#include "cybel/assets/asset_man_key.h"
+#include "cybel/gfx/color.h"
+#include "cybel/math/size.h"
+#include "cybel/wraps/sdl.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <string>
 
 namespace cybel {
 
@@ -33,9 +36,9 @@ public:
 
     const void* pixels() const;
 
+  private:
     friend class Image;
 
-  private:
     std::reference_wrapper<const Image> image_;
 
     explicit PixelsGuard(const Image& image);

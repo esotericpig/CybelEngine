@@ -8,7 +8,12 @@
 #ifndef CYBEL_TEXT_RUNE_UTIL_H_
 #define CYBEL_TEXT_RUNE_UTIL_H_
 
-#include "cybel/common.h"
+#include "cybel/global.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
 
 namespace cybel {
 

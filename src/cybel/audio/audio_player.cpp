@@ -7,7 +7,10 @@
 
 #include "audio_player.h"
 
-#include "cybel/util/rando.h"
+#include "cybel/math/rando.h"
+#include "cybel/wraps/sdl.h"
+
+#include <iostream>
 
 namespace cybel {
 
