@@ -408,21 +408,19 @@ float QuadRenderer::fetch_or_add_texture(GLuint tex_handle) {
     tex_handle_count_ = 0;
   }
 
-  int tex_index = -1;
-
+  // First, try to find the texture.
+  // - Because `max_tex_count_` is usually <=32, this is probably faster than a hash map.
   for(std::size_t i = 0; i < tex_handle_count_; ++i) {
     if(tex_handles_[i] == tex_handle) {
-      tex_index = static_cast<int>(i);
-      break;
+      return static_cast<float>(i);
     }
   }
-  if(tex_index == -1) {
-    tex_index = static_cast<int>(tex_handle_count_++);
-    tex_handles_[static_cast<std::size_t>(tex_index)] = tex_handle;
 
-    glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + tex_index));
-    glBindTexture(GL_TEXTURE_2D,tex_handle);
-  }
+  const auto tex_index = tex_handle_count_++;
+  tex_handles_[tex_index] = tex_handle;
+
+  glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + tex_index));
+  glBindTexture(GL_TEXTURE_2D,tex_handle);
 
   return static_cast<float>(tex_index);
 }
