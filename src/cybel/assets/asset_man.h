@@ -32,6 +32,7 @@
 #include <concepts>
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <initializer_list>
 #include <iostream>
 #include <memory>
@@ -49,12 +50,16 @@ class AssetLoader;
 
 class AssetMan final {
 public:
-  explicit AssetMan(bool is_audio_alive);
+  using OnAssetsReload = std::function<void()>;
+
+  explicit AssetMan(bool is_audio_alive,OnAssetsReload on_gpu_gfx_reload);
 
   void add_asset_dir(const std::filesystem::path& dir);
   void add_asset_dirs(std::initializer_list<std::filesystem::path> dirs,
                       const std::filesystem::path& sub_dir = "");
 
+  template <typename T,typename... Args>
+  void load_assets(Args&&... args);
   /// If your Game doesn't use assets, pass in null to shrink the assets,
   /// or call shrink_assets() directly.
   void load_assets(std::shared_ptr<AssetLoader> asset_loader);
@@ -143,8 +148,7 @@ private:
 
     /// For Ghost assets, `id` is unused, but this is safer than creating an overload
     /// because it prevents non-Ghost assets from calling the wrong function.
-    template <AssetIdLike Id>
-    T* add(Id id_like,AssetPtr<T> asset_ptr);
+    T* add(AssetIdLike auto id_like,AssetPtr<T> asset_ptr);
   };
 
   template <typename... >
@@ -205,6 +209,8 @@ private:
     make_asset_ptr<FontAtlas>(missing_texture_,FontAtlas::Config{}),
   };
 
+  OnAssetsReload on_gpu_gfx_reload_{};
+
   template <typename... Ts,typename AssetBags>
   void reset_assets(AssetTypes<Ts...>,AssetBags& asset_bags);
   template <typename... Ts,typename AssetBags>
@@ -262,6 +268,11 @@ void AssetMan::check_assets(AssetTypes<Ts...>,[[maybe_unused]] const AssetBags& 
 template <typename... Ts,typename AssetBags>
 void AssetMan::zombify_assets(AssetTypes<Ts...>,AssetBags& asset_bags) {
   (std::get<AssetBag<Ts>>(asset_bags).zombify(),...);
+}
+
+template <typename T,typename... Args>
+void AssetMan::load_assets(Args&&... args) {
+  load_assets(std::make_shared<T>(std::forward<Args>(args)...));
 }
 
 template <typename T,AssetIdLike Id,typename... Args>
@@ -512,7 +523,7 @@ T& AssetMan::gfx_asset(Id id_like) {
   }
 #else // Debug
   if(id >= assets.size() || !assets[id]) [[unlikely]] {
-    throw CybelError{"Invalid ",asset_bag.name," asset ID `",id,"` or was not loaded."};
+    throw CybelError{"Invalid {} asset ID `{}` or was not loaded.",asset_bag.name,id};
   }
 #endif
 
@@ -587,8 +598,7 @@ void AssetMan::AssetBag<T>::zombify() {
 }
 
 template <typename T>
-template <AssetIdLike Id>
-T* AssetMan::AssetBag<T>::add(Id id_like,AssetPtr<T> asset_ptr) {
+T* AssetMan::AssetBag<T>::add(AssetIdLike auto id_like,AssetPtr<T> asset_ptr) {
   const auto id = static_cast<asset_id_t>(id_like);
 
   T* asset = asset_ptr.get(); // Store before move.

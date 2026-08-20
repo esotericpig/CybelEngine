@@ -8,6 +8,8 @@
 # TODO: cybel_add_appimage_target()
 # TODO: cybel_add_check_macos_bundle_target()
 # TODO: cybel_add_iwyu_target() with CMake script?
+#       - So this could just config the Iwyu.cmake.in into CMAKE_BINARY_DIR/cybel/Iwyu.cmake.
+#         Then the user can run it on the command line using `cmake -P build/default/cybel/Iwyu.cmake`.
 # TODO: cybel_add_run_target()
 #       - Don't use in EkoScape, but just test it there once, or test in Cybel examples/.
 
@@ -80,6 +82,7 @@ function(cybel_add_cppcheck_target)
         --suppress=shadowFunction
         --suppress=unknownMacro # For Emscripten: EM_ASM(), etc.
         --suppress=unmatchedSuppression
+#        --suppress=unsignedLessThanZero
         --suppress=unusedFunction
 #        --suppress=unusedPrivateFunction
 #        --suppress=useStlAlgorithm

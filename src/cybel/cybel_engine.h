@@ -10,11 +10,11 @@
 
 #include "cybel/global.h"
 
-#include "cybel/game.h"
 #include "cybel/assets/asset_man.h"
 #include "cybel/audio/audio_player.h"
 #include "cybel/chrono/duration.h"
 #include "cybel/chrono/timer.h"
+#include "cybel/game.h"
 #include "cybel/gfx/color.h"
 #include "cybel/gfx/image.h"
 #include "cybel/io/file_sys.h"
@@ -194,6 +194,7 @@ private:
 
   void on_gpu_context_loss();
   void on_gpu_context_restore();
+  void on_gpu_gfx_reload();
 
   SceneBag build_scene(scene_id_t id);
   void on_scene_enter(Scene& scene);

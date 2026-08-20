@@ -9,6 +9,8 @@
 
 #include "cybel/text/text_util.h"
 
+#include <iostream>
+
 namespace cybel {
 
 void GlCommon::clear_errors() {
@@ -46,6 +48,25 @@ std::string GlCommon::fetch_error_str(GLenum error) {
   }
 
   return TextUtil::fmt("GL_UNKNOWN_ERROR[{}]",error);
+}
+
+GLint GlCommon::fetch_int(GLenum param_name,GLint fallback) {
+  clear_errors();
+  GLenum error = GL_NO_ERROR;
+
+  GLint value{};
+
+  glGetIntegerv(param_name,&value);
+  error = glGetError();
+
+  if(error != GL_NO_ERROR) {
+    std::cerr << "[WARN] Failed to fetch GLES int `" << param_name << "`: " << fetch_error_str(error) << "\n";
+    clear_errors();
+
+    return fallback;
+  }
+
+  return value;
 }
 
 std::string_view GlCommon::glew_error_str(GLenum error) {

@@ -23,6 +23,7 @@ namespace cybel {
 Texture::Texture(AssetManKey,const Image& image)
   : size_{image.size()} {
   GlCommon::clear_errors();
+  GLenum error = GL_NO_ERROR;
 
   const auto bypp = image.bytes_per_pixel();
   GLenum image_fmt = GL_RGBA;
@@ -72,7 +73,7 @@ Texture::Texture(AssetManKey,const Image& image)
 
   glBindTexture(GL_TEXTURE_2D,0); // Unbind texture.
 
-  const GLenum error = glGetError();
+  error = glGetError();
 
   if(error != GL_NO_ERROR) {
     // Just eat the errors, so a blank texture is shown instead of crashing.
@@ -88,6 +89,7 @@ Texture::Texture(AssetManKey key,const Color4f& color)
 Texture::Texture(AssetManKey,const Size2i& size,const Color4f& color)
   : size_{std::max(size.w,1),std::max(size.h,1)} {
   GlCommon::clear_errors();
+  GLenum error = GL_NO_ERROR;
 
   const auto r = color.byte_r();
   const auto g = color.byte_g();
@@ -97,13 +99,12 @@ Texture::Texture(AssetManKey,const Size2i& size,const Color4f& color)
   constexpr std::uint8_t bypp = 4;
   const auto pixel_count = static_cast<std::size_t>(size_.area()) * bypp;
   const auto pixels = std::make_unique<GLubyte[]>(pixel_count);
-  const auto* pixels_end = pixels.get() + pixel_count;
 
-  for(auto* p = pixels.get(); p < pixels_end; p += bypp) {
-    p[0] = r;
-    p[1] = g;
-    p[2] = b;
-    p[3] = a;
+  for(std::size_t i = 0; i < pixel_count;) {
+    pixels[i++] = r;
+    pixels[i++] = g;
+    pixels[i++] = b;
+    pixels[i++] = a;
   }
 
   glGenTextures(1,&handle_);
@@ -123,7 +124,7 @@ Texture::Texture(AssetManKey,const Size2i& size,const Color4f& color)
 
   glBindTexture(GL_TEXTURE_2D,0); // Unbind texture.
 
-  const GLenum error = glGetError();
+  error = glGetError();
 
   if(error != GL_NO_ERROR) {
     // Just eat the errors, so a blank texture is shown instead of crashing.

@@ -16,45 +16,48 @@
 #include "cybel/math/pos.h"
 #include "cybel/math/size.h"
 #include "cybel/renderer/gpu_context_key.h"
+#include "cybel/renderer/quad_command.h"
 #include "cybel/renderer/renderer.h"
 #include "cybel/wraps/opengl.h"
 
-namespace cybel {
+namespace cybel::gl {
 
-class GlRenderer final : public Renderer {
+class Renderer final : public cybel::Renderer {
 public:
-  explicit GlRenderer(const Size2i& size,const Size2i& target_size,const Color4f& clear_color);
+  explicit Renderer(const Size2i& size,const Size2i& target_size,const Color4f& clear_color);
 
   void on_gpu_context_restore(GpuContextKey) override;
 
-  Renderer& begin_2d_scene() override;
-  Renderer& begin_3d_scene() override;
+  cybel::Renderer& begin_2d_scene() override;
+  cybel::Renderer& begin_3d_scene() override;
 
-  Renderer& begin_color(const Color4f& color) override;
+  cybel::Renderer& begin_color(const Color4f& color) override;
+  cybel::Renderer& end_color() override;
 
-  Renderer& end_tex() override;
-
-  Renderer& draw_quad(const Pos3i& pos,const Size2i& size) override;
-  Renderer& draw_quad(const Pos4f& src,const Pos3i& pos,const Size2i& size) override;
+  cybel::Renderer& end_texture() override;
 
   void translate_model_matrix(const Pos3f& pos) override;
-  void rotate_model_matrix(float angle,const Pos3f& axis) override;
-  void update_model_matrix() override;
+  void rotate_model_matrix(float angle_degrees,const Pos3f& axis) override;
   void push_model_matrix() override;
   void pop_model_matrix() override;
 
-  GLuint gen_quad_buffers(int count) override;
-  void delete_quad_buffers(GLuint id,int count) override;
-  void compile_quad_buffer(GLuint id,int index,const QuadBufferData& data) override;
-  void draw_quad_buffer(GLuint id,int index) override;
+  GLuint gen_quad_commands(int count) override;
+  void delete_quad_commands(GLuint id,int count) override;
+  void compile_quad_command(GLuint id,int index,const QuadCommand& quad) override;
+  void draw_quad_command(GLuint id,int index) override;
+
+  void flush_draws() override;
 
 protected:
-  Renderer& begin_tex(GLuint handle) override;
+  cybel::Renderer& draw_quad(const Pos5f& bounds) override;
+  cybel::Renderer& draw_quad(const Pos4f& src,const Pos5f& bounds) override;
+
+  cybel::Renderer& begin_texture(GLuint handle) override;
 
 private:
-  void init();
+  void reinit();
 };
 
-} // namespace cybel
+} // namespace cybel::gl
 #endif // CYBEL_RENDERER_GL
 #endif

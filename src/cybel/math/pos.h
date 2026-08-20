@@ -36,11 +36,10 @@ public:
   constexpr Pos3<T2> to_pos3() const;
 };
 
+static_assert(std::is_aggregate_v<Pos2<int>>);
+
 using Pos2f = Pos2<float>;
 using Pos2i = Pos2<int>;
-
-static_assert(std::is_aggregate_v<Pos2f>);
-static_assert(std::is_aggregate_v<Pos2i>);
 
 template <typename T>
 class Pos3 final {
@@ -62,11 +61,10 @@ public:
   constexpr Pos3<T2> to_pos3() const;
 };
 
+static_assert(std::is_aggregate_v<Pos3<int>>);
+
 using Pos3f = Pos3<float>;
 using Pos3i = Pos3<int>;
-
-static_assert(std::is_aggregate_v<Pos3f>);
-static_assert(std::is_aggregate_v<Pos3i>);
 
 struct Pos4f final {
   float x1{};

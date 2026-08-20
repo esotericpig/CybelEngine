@@ -18,6 +18,7 @@
 #include "cybel/math/pos.h"
 #include "cybel/math/size.h"
 #include "cybel/renderer/gpu_context_key.h"
+#include "cybel/renderer/quad_command.h"
 #include "cybel/renderer/viewport.h"
 #include "cybel/wraps/opengl.h"
 
@@ -40,10 +41,10 @@ public:
   class TextureWrapper final {
   public:
     Renderer& ren;
-    const Texture& tex;
+    const Texture& texture;
     Pos4f src{};
 
-    explicit TextureWrapper(Renderer& ren,const Texture& tex,const Pos4f& src);
+    explicit TextureWrapper(Renderer& ren,const Texture& texture,const Pos4f& src);
 
     TextureWrapper& draw_quad(const Pos3i& pos);
     TextureWrapper& draw_quad(const Pos3i& pos,const Size2i& size);
@@ -125,19 +126,13 @@ public:
     Size2i bg_padding_{};
   };
 
-  struct QuadBufferData final {
-    GLuint tex_handle = 0;
-    Pos3f normal{};
-    Pos3f vertices[4] = {Pos3f{},Pos3f{},Pos3f{},Pos3f{}};
-  };
-
   using WrapCallback = std::function<void()>;
   using WrapTextureCallback = std::function<void(TextureWrapper&)>;
   using WrapSpriteCallback = std::function<void(SpriteWrapper&)>;
   using WrapSpriteAtlasCallback = std::function<void(SpriteAtlasWrapper&)>;
   using WrapFontAtlasCallback = std::function<void(FontAtlasWrapper&)>;
 
-  static constexpr Pos4f kDefaultSrc{0.0f,0.0f,1.0f,1.0f};
+  static constexpr Pos3f kDefaultRotationAxis{0.0f,0.0f,1.0f};
 
   static std::unique_ptr<Renderer> build(const Size2i& size,const Size2i& target_size,
                                          const Color4f& clear_color);
@@ -153,6 +148,7 @@ public:
 
   virtual void on_gpu_context_loss(GpuContextKey);
   virtual void on_gpu_context_restore(GpuContextKey);
+  virtual void on_gpu_gfx_reload(GpuContextKey);
 
   virtual void resize(const Size2i& size);
   void clear_view();
@@ -165,21 +161,25 @@ public:
   Renderer& begin_auto_scale();
   Renderer& end_scale();
 
-  virtual Renderer& begin_color(const Color4f& color) = 0;
-  virtual Renderer& end_color();
-
   Renderer& begin_add_blend();
   Renderer& end_blend();
-
-  Renderer& begin_tex(const Texture& tex);
-  virtual Renderer& end_tex() = 0;
-
-  Renderer& wrap_color(const Color4f& color,const WrapCallback& callback);
-  Renderer& wrap_rotate(const Pos3i& pos,float angle,const WrapCallback& callback);
   Renderer& wrap_add_blend(const WrapCallback& callback);
 
-  Renderer& wrap_tex(const Texture& tex,const WrapTextureCallback& callback);
-  Renderer& wrap_tex(const Texture& tex,const Pos4f& src,const WrapTextureCallback& callback);
+  virtual Renderer& begin_color(const Color4f& color);
+  virtual Renderer& end_color();
+  Renderer& wrap_color(const Color4f& color,const WrapCallback& callback);
+
+  Renderer& begin_rotate(const Pos3i& pos,float angle_degrees,const Pos3f& axis = kDefaultRotationAxis);
+  Renderer& end_rotate();
+  Renderer& wrap_rotate(const Pos3i& pos,float angle_degrees,const WrapCallback& callback);
+
+  Renderer& draw_quad(const Pos3i& pos,const Size2i& size);
+  Renderer& draw_quad(const Pos4f& src,const Pos3i& pos,const Size2i& size);
+
+  Renderer& begin_texture(const Texture& texture);
+  virtual Renderer& end_texture();
+  Renderer& wrap_texture(const Texture& texture,const WrapTextureCallback& callback);
+  Renderer& wrap_texture(const Texture& texture,const Pos4f& src,const WrapTextureCallback& callback);
 
   Renderer& wrap_sprite(const Sprite& sprite,const WrapSpriteCallback& callback);
   Renderer& wrap_sprite_atlas(const SpriteAtlas& atlas,const WrapSpriteAtlasCallback& callback);
@@ -190,58 +190,68 @@ public:
   Renderer& wrap_font_atlas(const FontAtlas& font,const Pos3i& pos,const Size2i& rune_size,
                             const Size2i& spacing,const WrapFontAtlasCallback& callback);
 
-  virtual Renderer& draw_quad(const Pos3i& pos,const Size2i& size) = 0;
-  virtual Renderer& draw_quad(const Pos4f& src,const Pos3i& pos,const Size2i& size) = 0;
-
-  Pos5f build_dest_pos5f(const Pos3i& pos,const Size2i& size) const;
-
   virtual void translate_model_matrix(const Pos3f& pos) = 0;
-  virtual void rotate_model_matrix(float angle,const Pos3f& axis) = 0;
-  virtual void update_model_matrix() = 0;
+  void rotate_model_matrix(float angle_degrees);
+  virtual void rotate_model_matrix(float angle_degrees,const Pos3f& axis) = 0;
+  virtual void update_model_matrix();
   virtual void push_model_matrix() = 0;
   virtual void pop_model_matrix() = 0;
 
-  virtual GLuint gen_quad_buffers(int count) = 0;
-  virtual void delete_quad_buffers(GLuint id,int count) = 0;
-  virtual void compile_quad_buffer(GLuint id,int index,const QuadBufferData& data) = 0;
-  virtual void draw_quad_buffer(GLuint id,int index) = 0;
+  virtual GLuint gen_quad_commands(int count) = 0;
+  virtual void delete_quad_commands(GLuint id,int count) = 0;
+  virtual void compile_quad_command(GLuint id,int index,const QuadCommand& quad) = 0;
+  virtual void draw_quad_command(GLuint id,int index) = 0;
+
+  virtual void flush_draws() = 0;
 
   void set_font_color(const std::string& name,const Color4f& color);
 
   const Viewport& view() const;
+
   const Color4f& clear_color() const;
+
   Color4f* font_color(const std::string& name);
 
 protected:
-  Viewport view_{};
-  int depth_bits_ = 0;
-  Pos2f scale_{1.0f,1.0f};
-  float aspect_scale_ = 1.0f;
-  Pos2f offset_{0.0f,0.0f};
-  Color4f clear_color_{};
+  Color4f color_ = Color4f::kWhite;
+  GLuint tex_handle_ = 0;
 
-  Color4f curr_color_{1.0f};
-  GLuint curr_tex_handle_ = 0;
+  virtual Renderer& draw_quad(const Pos5f& bounds) = 0;
+  virtual Renderer& draw_quad(const Pos4f& src,const Pos5f& bounds) = 0;
 
-  virtual Renderer& begin_tex(GLuint handle) = 0;
+  virtual Renderer& begin_texture(GLuint handle);
 
 private:
   struct BlendMode final {
+    GLenum equation{};
     GLenum src_factor{};
-    GLenum dst_factor{};
+    GLenum dest_factor{};
+
+    bool operator==(const BlendMode& other) const = default;
   };
 
-  static constexpr BlendMode kDefaultBlendMode{GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA};
-  static constexpr BlendMode kAddBlendMode{GL_ONE,GL_ONE};
+  static constexpr BlendMode kDefaultBlendMode{GL_FUNC_ADD,GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA};
+  static constexpr BlendMode kAddBlendMode{GL_FUNC_ADD,GL_ONE,GL_ONE};
 
-  BlendMode curr_blend_mode_ = kDefaultBlendMode;
+  Viewport view_{};
+  Pos2f scale_{1.0f,1.0f};
+  float aspect_scale_ = 1.0f;
+  Pos2f offset_{0.0f,0.0f};
+
+  Color4f clear_color_{};
+  BlendMode blend_mode_{};
+
   std::unordered_map<std::string,Color4f> font_colors_{};
 
-  void init_gpu_context();
+  void reinit_gpu();
 
   Renderer& begin_blend(const BlendMode& mode);
+  /// Use to avoid virtual call in ctor.
+  void set_blend(const BlendMode& mode);
 
-  Renderer& wrap_tex(GLuint handle,const WrapCallback& callback);
+  Renderer& wrap_texture(GLuint handle,const WrapCallback& callback);
+
+  Pos5f build_scaled_bounds(const Pos3i& pos,const Size2i& size) const;
 };
 
 } // namespace cybel

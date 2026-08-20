@@ -71,7 +71,7 @@ CybelEngine::CybelEngine(Config config)
   audio_player_ = std::make_unique<AudioPlayer>(config.music_types);
 
   file_sys_ = std::unique_ptr<FileSys>(new FileSys{});
-  asset_man_ = std::make_unique<AssetMan>(audio_player_->is_alive());
+  asset_man_ = std::make_unique<AssetMan>(audio_player_->is_alive(),[this] { on_gpu_gfx_reload(); });
   renderer_ = Renderer::build(config.size,config.target_size,config.clear_color);
   input_man_ = std::make_unique<InputMan>([this](auto id) { on_input_event(id); });
 
@@ -300,6 +300,8 @@ bool CybelEngine::run_frame() {
       renderer_->clear_view();
       game_->draw_scene(*renderer_,*scene_ctx_);
       scene_man_.curr_scene().draw_scene(*renderer_,*scene_ctx_);
+      renderer_->flush_draws();
+
       SDL_GL_SwapWindow(core_.window);
     }
   }
@@ -411,6 +413,10 @@ void CybelEngine::on_gpu_context_restore() {
   sync_size(true); // Call Renderer.resize() & Game/Scene.on_scene_resize().
 
   start_frame_timer(); // Try to set delta time close to 0 to allow player to adjust.
+}
+
+void CybelEngine::on_gpu_gfx_reload() {
+  if(renderer_) { renderer_->on_gpu_gfx_reload(GpuContextKey{}); }
 }
 
 void CybelEngine::nav_back_in_web() {

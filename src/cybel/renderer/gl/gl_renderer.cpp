@@ -14,15 +14,21 @@
 #include "cybel/renderer/gl_common.h"
 #include "cybel/renderer/viewport.h"
 
-namespace cybel {
+#include <algorithm>
+#include <cassert>
+#include <cstddef>
+#include <iterator>
 
-GlRenderer::GlRenderer(const Size2i& size,const Size2i& target_size,const Color4f& clear_color)
-  : Renderer(size,target_size,clear_color) {
-  init();
+namespace cybel::gl {
+
+Renderer::Renderer(const Size2i& size,const Size2i& target_size,const Color4f& clear_color)
+  : cybel::Renderer{size,target_size,clear_color} {
+  reinit();
 }
 
-void GlRenderer::init() {
-  glClearDepth(1.0);
+void Renderer::reinit() {
+  GlCommon::clear_errors();
+  GLenum error = GL_NO_ERROR;
 
   glEnable(GL_TEXTURE_2D);
   glHint(GL_PERSPECTIVE_CORRECTION_HINT,GL_NICEST);
@@ -34,23 +40,25 @@ void GlRenderer::init() {
   glMatrixMode(GL_MODELVIEW);
   glLoadIdentity();
 
-  const auto error = glGetError();
+  glClearDepth(1.0);
+
+  error = glGetError();
 
   if(error != GL_NO_ERROR) {
-    throw CybelError{"Failed to init OpenGL Renderer: {}.",GlCommon::fetch_error_str(error)};
+    throw CybelError{"Failed to init GL Renderer: {}.",GlCommon::fetch_error_str(error)};
   }
 }
 
-void GlRenderer::on_gpu_context_restore(GpuContextKey key) {
-  Renderer::on_gpu_context_restore(key);
-  init();
+void Renderer::on_gpu_context_restore(GpuContextKey key) {
+  cybel::Renderer::on_gpu_context_restore(key);
+  reinit();
 }
 
-Renderer& GlRenderer::begin_2d_scene() {
+cybel::Renderer& Renderer::begin_2d_scene() {
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
 
-  glOrtho(0.0,view_.size.w,view_.size.h,0.0,-5.0,5.0);
+  glOrtho(0.0,view().size.w,view().size.h,0.0,-5.0,5.0);
 
   glMatrixMode(GL_MODELVIEW);
   glLoadIdentity();
@@ -58,12 +66,14 @@ Renderer& GlRenderer::begin_2d_scene() {
   return *this;
 }
 
-Renderer& GlRenderer::begin_3d_scene() {
+cybel::Renderer& Renderer::begin_3d_scene() {
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
+
+  const auto view_h = std::max(view().size.h,1);
 
   // With (...,0.1,100.0), it had some weird clipping on the edges for 1600x900 for some reason.
-  gluPerspective(45.0,static_cast<GLdouble>(view_.size.w) / view_.size.h,0.01,5.0);
+  gluPerspective(45.0,static_cast<GLdouble>(view().size.w) / view_h,0.01,5.0);
 
   glMatrixMode(GL_MODELVIEW);
   glLoadIdentity();
@@ -71,30 +81,24 @@ Renderer& GlRenderer::begin_3d_scene() {
   return *this;
 }
 
-Renderer& GlRenderer::begin_color(const Color4f& color) {
+cybel::Renderer& Renderer::begin_color(const Color4f& color) {
+  cybel::Renderer::begin_color(color);
   glColor4f(color.r,color.g,color.b,color.a);
 
   return *this;
 }
 
-Renderer& GlRenderer::begin_tex(GLuint handle) {
-  glEnable(GL_TEXTURE_2D);
-  glBindTexture(GL_TEXTURE_2D,handle);
+cybel::Renderer& Renderer::end_color() {
+  cybel::Renderer::end_color();
+  glColor4f(color_.r,color_.g,color_.b,color_.a);
 
   return *this;
 }
 
-Renderer& GlRenderer::end_tex() {
-  glBindTexture(GL_TEXTURE_2D,0); // Unbind.
-  // glDisable(GL_TEXTURE_2D);
-
-  return *this;
-}
-
-Renderer& GlRenderer::draw_quad(const Pos3i& pos,const Size2i& size) {
+cybel::Renderer& Renderer::draw_quad(const Pos5f& bounds) {
   CYBEL_METRICS_COUNT("Flush Draw",1);
 
-  const auto [x1,y1,x2,y2,z] = build_dest_pos5f(pos,size);
+  const auto [x1,y1,x2,y2,z] = bounds;
 
   glBegin(GL_QUADS);
     glVertex3f(x1,y1,z);
@@ -106,71 +110,94 @@ Renderer& GlRenderer::draw_quad(const Pos3i& pos,const Size2i& size) {
   return *this;
 }
 
-Renderer& GlRenderer::draw_quad(const Pos4f& src,const Pos3i& pos,const Size2i& size) {
+cybel::Renderer& Renderer::draw_quad(const Pos4f& src,const Pos5f& bounds) {
   CYBEL_METRICS_COUNT("Flush Draw",1);
 
-  const auto [x1,y1,x2,y2,z] = build_dest_pos5f(pos,size);
+  const auto [t_x1,t_y1,t_x2,t_y2] = src;
+  const auto [x1,y1,x2,y2,z] = bounds;
 
   glBegin(GL_QUADS);
-    glTexCoord2f(src.x1,src.y1); glVertex3f(x1,y1,z);
-    glTexCoord2f(src.x2,src.y1); glVertex3f(x2,y1,z);
-    glTexCoord2f(src.x2,src.y2); glVertex3f(x2,y2,z);
-    glTexCoord2f(src.x1,src.y2); glVertex3f(x1,y2,z);
+    glTexCoord2f(t_x1,t_y1); glVertex3f(x1,y1,z);
+    glTexCoord2f(t_x2,t_y1); glVertex3f(x2,y1,z);
+    glTexCoord2f(t_x2,t_y2); glVertex3f(x2,y2,z);
+    glTexCoord2f(t_x1,t_y2); glVertex3f(x1,y2,z);
   glEnd();
 
   return *this;
 }
 
-void GlRenderer::translate_model_matrix(const Pos3f& pos) {
+cybel::Renderer& Renderer::begin_texture(GLuint handle) {
+  cybel::Renderer::begin_texture(handle);
+
+  glEnable(GL_TEXTURE_2D);
+  glBindTexture(GL_TEXTURE_2D,handle);
+
+  return *this;
+}
+
+cybel::Renderer& Renderer::end_texture() {
+  cybel::Renderer::end_texture();
+
+  glBindTexture(GL_TEXTURE_2D,0); // Unbind.
+  //glDisable(GL_TEXTURE_2D);
+
+  return *this;
+}
+
+void Renderer::translate_model_matrix(const Pos3f& pos) {
   glTranslatef(pos.x,pos.y,pos.z);
 }
 
-void GlRenderer::rotate_model_matrix(float angle,const Pos3f& axis) {
-  glRotatef(angle,axis.x,axis.y,axis.z);
+void Renderer::rotate_model_matrix(float angle_degrees,const Pos3f& axis) {
+  glRotatef(angle_degrees,axis.x,axis.y,axis.z);
 }
 
-void GlRenderer::update_model_matrix() {}
-
-void GlRenderer::push_model_matrix() {
+void Renderer::push_model_matrix() {
   glPushMatrix();
 }
 
-void GlRenderer::pop_model_matrix() {
+void Renderer::pop_model_matrix() {
   glPopMatrix();
 }
 
-GLuint GlRenderer::gen_quad_buffers(int count) {
+GLuint Renderer::gen_quad_commands(int count) {
   return glGenLists(count);
 }
 
-void GlRenderer::delete_quad_buffers(GLuint id,int count) {
+void Renderer::delete_quad_commands(GLuint id,int count) {
   glDeleteLists(id,count);
 }
 
-void GlRenderer::compile_quad_buffer(GLuint id,int index,const QuadBufferData& data) {
+void Renderer::compile_quad_command(GLuint id,int index,const QuadCommand& quad) {
+  assert(std::size(quad.tex_coords) >= 4);
+  assert(std::size(quad.vertices) >= 4);
+
   glNewList(id + static_cast<GLuint>(index),GL_COMPILE);
     glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D,data.tex_handle);
+    glBindTexture(GL_TEXTURE_2D,quad.tex_handle);
 
     glBegin(GL_QUADS);
-      glNormal3f(data.normal.x,data.normal.y,data.normal.z);
-      glTexCoord2f(0.0f,0.0f);
-      glVertex3f(data.vertices[0].x,data.vertices[0].y,data.vertices[0].z);
-      glTexCoord2f(1.0f,0.0f);
-      glVertex3f(data.vertices[1].x,data.vertices[1].y,data.vertices[1].z);
-      glTexCoord2f(1.0f,1.0f);
-      glVertex3f(data.vertices[2].x,data.vertices[2].y,data.vertices[2].z);
-      glTexCoord2f(0.0f,1.0f);
-      glVertex3f(data.vertices[3].x,data.vertices[3].y,data.vertices[3].z);
+      glNormal3f(quad.normal.x,quad.normal.y,quad.normal.z);
+
+      for(std::size_t i = 0; i < 4; ++i) {
+        const auto& t = quad.tex_coords[i];
+        const auto& v = quad.vertices[i];
+
+        glTexCoord2f(t.x,t.y);
+        glVertex3f(v.x,v.y,v.z);
+      }
     glEnd();
   glEndList();
 }
 
-void GlRenderer::draw_quad_buffer(GLuint id,int index) {
+void Renderer::draw_quad_command(GLuint id,int index) {
   CYBEL_METRICS_COUNT("Flush Draw",1);
 
   glCallList(id + static_cast<GLuint>(index));
 }
 
-} // namespace cybel
+void Renderer::flush_draws() {
+}
+
+} // namespace cybel::gl
 #endif // CYBEL_RENDERER_GL

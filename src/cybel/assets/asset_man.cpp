@@ -13,8 +13,8 @@
 
 namespace cybel {
 
-AssetMan::AssetMan(bool is_audio_alive)
-  : is_audio_alive_{is_audio_alive} {}
+AssetMan::AssetMan(bool is_audio_alive,OnAssetsReload on_gpu_gfx_reload)
+  : is_audio_alive_{is_audio_alive},on_gpu_gfx_reload_{std::move(on_gpu_gfx_reload)} {}
 
 void AssetMan::add_asset_dir(const std::filesystem::path& dir) {
   std::error_code ec{};
@@ -117,6 +117,8 @@ void AssetMan::reload_gpu_gfx() {
 
   check_assets(gpu,asset_bags_);
   check_assets(ghost_gpu,ghost_asset_bags_);
+
+  if(on_gpu_gfx_reload_) { on_gpu_gfx_reload_(); }
 }
 
 void AssetMan::reload_audio() {

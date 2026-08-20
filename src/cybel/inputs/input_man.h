@@ -54,10 +54,8 @@ public:
 
   explicit InputMan(OnInputEvent on_input_event);
 
-  template <InputIdLike Id>
-  void map_input(Id id_like,const WrapMapInput& wrap);
-  template <InputIdLike Id>
-  bool operator[](Id id_like) const;
+  void map_input(InputIdLike auto id_like,const WrapMapInput& wrap);
+  bool operator[](InputIdLike auto id_like) const;
 
   /// TEST: Only use for testing purposes.
   void use_fake_joypad(bool use_gamepad,FakeJoypadInputType input_type);
@@ -121,8 +119,7 @@ private:
   void reset_touch_states();
 };
 
-template <InputIdLike Id>
-void InputMan::map_input(Id id_like,const WrapMapInput& wrap) {
+void InputMan::map_input(InputIdLike auto id_like,const WrapMapInput& wrap) {
   const auto id = static_cast<input_id_t>(id_like);
 
   AlgoUtil::grow_for_index(id_to_state_,id);
@@ -132,8 +129,7 @@ void InputMan::map_input(Id id_like,const WrapMapInput& wrap) {
   wrap(mapper);
 }
 
-template <InputIdLike Id>
-bool InputMan::operator[](Id id_like) const {
+bool InputMan::operator[](InputIdLike auto id_like) const {
   const auto id = static_cast<input_id_t>(id_like);
   assert(id < id_to_state_.size());
 

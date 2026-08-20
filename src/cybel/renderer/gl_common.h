@@ -22,6 +22,8 @@ namespace GlCommon {
   std::string fetch_error_str();
   std::string fetch_error_str(GLenum error);
 
+  GLint fetch_int(GLenum param_name,GLint fallback = -1);
+
   std::string_view glew_error_str(GLenum error);
 }
 

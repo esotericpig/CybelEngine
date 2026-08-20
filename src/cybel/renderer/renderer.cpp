@@ -19,6 +19,7 @@
 #endif
 
 #include <algorithm>
+#include <cassert>
 #include <iostream>
 #include <stack>
 #include <utility>
@@ -27,11 +28,10 @@ namespace cybel {
 
 std::unique_ptr<Renderer> Renderer::build(const Size2i& size,const Size2i& target_size,
                                           const Color4f& clear_color) {
-
 #if defined(CYBEL_RENDERER_GLES)
-  return std::make_unique<GlesRenderer>(size,target_size,clear_color);
+  return std::make_unique<gles::Renderer>(size,target_size,clear_color);
 #else // CYBEL_RENDERER_GL
-  return std::make_unique<GlRenderer>(size,target_size,clear_color);
+  return std::make_unique<gl::Renderer>(size,target_size,clear_color);
 #endif
 }
 
@@ -50,18 +50,24 @@ Renderer::Renderer(const Size2i& size,const Size2i& target_size,const Color4f& c
   font_colors_["cyan"] = Color4f::kCyan;
   font_colors_["green"] = Color4f::kGreen;
   font_colors_["hotpink"] = Color4f::kHotPink;
+  font_colors_["magenta"] = Color4f::kMagenta;
   font_colors_["pink"] = Color4f::kPink;
   font_colors_["purple"] = Color4f::kPurple;
   font_colors_["red"] = Color4f::kRed;
   font_colors_["white"] = Color4f::kWhite;
   font_colors_["yellow"] = Color4f::kYellow;
 
-  init_gpu_context();
+  reinit_gpu();
 }
 
-void Renderer::init_gpu_context() {
-  SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE,&depth_bits_);
-  std::cout << "[INFO] OpenGL depth bits: " << depth_bits_ << '.' << std::endl;
+void Renderer::reinit_gpu() {
+  GlCommon::clear_errors();
+  GLenum error = GL_NO_ERROR;
+
+  int depth_bits{};
+
+  SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE,&depth_bits);
+  std::cout << "[INFO] Renderer depth bits: " << depth_bits << ".\n";
 
   glClearColor(clear_color_.r,clear_color_.g,clear_color_.b,clear_color_.a);
 
@@ -69,34 +75,39 @@ void Renderer::init_gpu_context() {
   glDepthFunc(GL_LEQUAL);
 
   glEnable(GL_BLEND);
-  begin_blend(curr_blend_mode_);
+  set_blend(kDefaultBlendMode);
 
-  const GLenum error = glGetError();
+  error = glGetError();
 
   if(error != GL_NO_ERROR) {
-    throw CybelError{"Failed to init OpenGL: {}.",GlCommon::fetch_error_str(error)};
+    throw CybelError{"Failed to init Renderer: {}.",GlCommon::fetch_error_str(error)};
   }
 }
 
 void Renderer::on_gpu_context_loss(GpuContextKey) {
-  curr_tex_handle_ = 0;
+  tex_handle_ = 0;
 }
 
 void Renderer::on_gpu_context_restore(GpuContextKey) {
-  curr_tex_handle_ = 0;
+  tex_handle_ = 0;
 
   GlCommon::clear_errors();
-  init_gpu_context();
+  reinit_gpu();
 }
+
+void Renderer::on_gpu_gfx_reload(GpuContextKey) {}
 
 void Renderer::resize(const Size2i& size) {
   // Allow resize even if the width & height haven't changed.
   // - If decide to change this logic, need to allow force resize so can resize on init.
 
-  // Avoid divides by 0 [e.g., in begin_3d_scene()].
+  // Ensure 1+ to avoid divides by 0.
   view_.size.w = std::max(size.w,1);
   view_.size.h = std::max(size.h,1);
-  // `target_size.w/h` should never be 0 (checked in ctor).
+
+  // `target_size` should never be 0 (checked in ctor).
+  assert(view_.target_size.w > 0 && view_.target_size.h > 0);
+
   view_.scale.x = static_cast<float>(view_.size.w) / static_cast<float>(view_.target_size.w);
   view_.scale.y = static_cast<float>(view_.size.h) / static_cast<float>(view_.target_size.h);
   view_.aspect_scale = std::min(view_.scale.x,view_.scale.y);
@@ -145,41 +156,70 @@ Renderer& Renderer::end_scale() {
   return *this;
 }
 
-Renderer& Renderer::end_color() { return begin_color(Color4f{1.0f}); }
-
-Renderer& Renderer::begin_blend(const BlendMode& mode) {
-  glBlendFunc(mode.src_factor,mode.dst_factor);
-
-  return *this;
-}
-
 Renderer& Renderer::begin_add_blend() {
   return begin_blend(kAddBlendMode);
+}
+
+Renderer& Renderer::begin_blend(const BlendMode& mode) {
+  if(mode == blend_mode_) { return *this; }
+
+  flush_draws();
+  set_blend(mode);
+
+  return *this;
 }
 
 Renderer& Renderer::end_blend() {
   return begin_blend(kDefaultBlendMode);
 }
 
-Renderer& Renderer::begin_tex(const Texture& tex) {
-  return begin_tex(tex.handle());
+void Renderer::set_blend(const BlendMode& mode) {
+  glBlendEquation(mode.equation);
+  glBlendFunc(mode.src_factor,mode.dest_factor);
+  blend_mode_ = mode;
 }
 
-Renderer& Renderer::wrap_color(const Color4f& color,const WrapCallback& callback) {
-  const auto prev_color = curr_color_;
+Renderer& Renderer::wrap_add_blend(const WrapCallback& callback) {
+  const auto prev_blend = blend_mode_;
 
-  begin_color(color);
-  curr_color_ = color;
+  begin_blend(kAddBlendMode);
+  blend_mode_ = kAddBlendMode;
 
   callback();
 
-  begin_color(prev_color);
-  curr_color_ = prev_color;
+  begin_blend(prev_blend);
+  blend_mode_ = prev_blend;
 
   return *this;
 }
 
-Renderer& Renderer::wrap_rotate(const Pos3i& pos,float angle,const WrapCallback& callback) {
+Renderer& Renderer::begin_color(const Color4f& color) {
+  color_ = color;
+
+  return *this;
+}
+
+Renderer& Renderer::end_color() {
+  color_ = Color4f::kWhite;
+
+  return *this;
+}
+
+Renderer& Renderer::wrap_color(const Color4f& color,const WrapCallback& callback) {
+  const auto prev_color = color_;
+
+  begin_color(color);
+  color_ = color;
+
+  callback();
+
+  begin_color(prev_color);
+  color_ = prev_color;
+
+  return *this;
+}
+
+Renderer& Renderer::begin_rotate(const Pos3i& pos,float angle_degrees,const Pos3f& axis) {
   const Pos3f scaled_pos{
     offset_.x + (static_cast<float>(pos.x) * scale_.x),
     offset_.y + (static_cast<float>(pos.y) * scale_.y),
@@ -187,54 +227,81 @@ Renderer& Renderer::wrap_rotate(const Pos3i& pos,float angle,const WrapCallback&
   };
 
   push_model_matrix();
-    translate_model_matrix(scaled_pos);
-    rotate_model_matrix(angle,Pos3f{0.0f,0.0f,1.0f});
-    translate_model_matrix(-scaled_pos);
-    update_model_matrix();
-    callback();
+  translate_model_matrix(scaled_pos);
+  rotate_model_matrix(angle_degrees,axis);
+  translate_model_matrix(-scaled_pos);
+  update_model_matrix();
+
+  return *this;
+}
+
+Renderer& Renderer::end_rotate() {
   pop_model_matrix();
 
   return *this;
 }
 
-Renderer& Renderer::wrap_add_blend(const WrapCallback& callback) {
-  const auto prev_mode = curr_blend_mode_;
-
-  begin_blend(kAddBlendMode);
-  curr_blend_mode_ = kAddBlendMode;
-
+Renderer& Renderer::wrap_rotate(const Pos3i& pos,float angle_degrees,const WrapCallback& callback) {
+  begin_rotate(pos,angle_degrees);
   callback();
-
-  begin_blend(prev_mode);
-  curr_blend_mode_ = prev_mode;
+  end_rotate();
 
   return *this;
 }
 
-Renderer& Renderer::wrap_tex(const Texture& tex,const WrapTextureCallback& callback) {
-  return wrap_tex(tex,kDefaultSrc,callback);
+Renderer& Renderer::draw_quad(const Pos3i& pos,const Size2i& size) {
+  draw_quad(build_scaled_bounds(pos,size));
+
+  return *this;
 }
 
-Renderer& Renderer::wrap_tex(const Texture& tex,const Pos4f& src,const WrapTextureCallback& callback) {
-  TextureWrapper wrapper{*this,tex,src};
+Renderer& Renderer::draw_quad(const Pos4f& src,const Pos3i& pos,const Size2i& size) {
+  draw_quad(src,build_scaled_bounds(pos,size));
 
-  return wrap_tex(tex.handle(),[&] { callback(wrapper); });
+  return *this;
 }
 
-Renderer& Renderer::wrap_tex(GLuint handle,const WrapCallback& callback) {
-  const auto prev_tex = curr_tex_handle_;
+Renderer& Renderer::begin_texture(const Texture& texture) {
+  return begin_texture(texture.handle());
+}
 
-  begin_tex(handle);
-  curr_tex_handle_ = handle;
+Renderer& Renderer::begin_texture(GLuint handle) {
+  tex_handle_ = handle;
+
+  return *this;
+}
+
+Renderer& Renderer::end_texture() {
+  tex_handle_ = 0;
+
+  return *this;
+}
+
+Renderer& Renderer::wrap_texture(const Texture& texture,const WrapTextureCallback& callback) {
+  return wrap_texture(texture,Texture::kFullSrcBounds,callback);
+}
+
+Renderer& Renderer::wrap_texture(const Texture& texture,const Pos4f& src,
+                                 const WrapTextureCallback& callback) {
+  TextureWrapper wrapper{*this,texture,src};
+
+  return wrap_texture(texture.handle(),[&] { callback(wrapper); });
+}
+
+Renderer& Renderer::wrap_texture(GLuint handle,const WrapCallback& callback) {
+  const auto prev_tex = tex_handle_;
+
+  begin_texture(handle);
+  tex_handle_ = handle;
 
   callback();
 
   if(prev_tex != 0) {
-    begin_tex(prev_tex);
+    begin_texture(prev_tex);
   } else {
-    end_tex();
+    end_texture();
   }
-  curr_tex_handle_ = prev_tex;
+  tex_handle_ = prev_tex;
 
   return *this;
 }
@@ -242,13 +309,13 @@ Renderer& Renderer::wrap_tex(GLuint handle,const WrapCallback& callback) {
 Renderer& Renderer::wrap_sprite(const Sprite& sprite,const WrapSpriteCallback& callback) {
   SpriteWrapper wrapper{*this,sprite};
 
-  return wrap_tex(sprite.handle(),[&] { callback(wrapper); });
+  return wrap_texture(sprite.handle(),[&] { callback(wrapper); });
 }
 
 Renderer& Renderer::wrap_sprite_atlas(const SpriteAtlas& atlas,const WrapSpriteAtlasCallback& callback) {
   SpriteAtlasWrapper wrapper{*this,atlas};
 
-  return wrap_tex(atlas.handle(),[&] { callback(wrapper); });
+  return wrap_texture(atlas.handle(),[&] { callback(wrapper); });
 }
 
 Renderer& Renderer::wrap_font_atlas(const FontAtlas& font,const Pos3i& pos,
@@ -265,10 +332,16 @@ Renderer& Renderer::wrap_font_atlas(const FontAtlas& font,const Pos3i& pos,const
                                     const Size2i& spacing,const WrapFontAtlasCallback& callback) {
   FontAtlasWrapper wrapper{*this,font,pos,rune_size,spacing};
 
-  return wrap_tex(font.handle(),[&] { callback(wrapper); });
+  return wrap_texture(font.handle(),[&] { callback(wrapper); });
 }
 
-Pos5f Renderer::build_dest_pos5f(const Pos3i& pos,const Size2i& size) const {
+void Renderer::rotate_model_matrix(float angle_degrees) {
+  rotate_model_matrix(angle_degrees,kDefaultRotationAxis);
+}
+
+void Renderer::update_model_matrix() {}
+
+Pos5f Renderer::build_scaled_bounds(const Pos3i& pos,const Size2i& size) const {
   const auto x1 = offset_.x + (static_cast<float>(pos.x) * scale_.x);
   const auto y1 = offset_.y + (static_cast<float>(pos.y) * scale_.y);
   const auto x2 = x1 + (static_cast<float>(size.w) * aspect_scale_);
@@ -292,11 +365,11 @@ Color4f* Renderer::font_color(const std::string& name) {
   return (it == font_colors_.end()) ? nullptr : &it->second;
 }
 
-Renderer::TextureWrapper::TextureWrapper(Renderer& ren,const Texture& tex,const Pos4f& src)
-  : ren(ren),tex(tex),src(src) {}
+Renderer::TextureWrapper::TextureWrapper(Renderer& ren,const Texture& texture,const Pos4f& src)
+  : ren{ren},texture{texture},src{src} {}
 
 Renderer::TextureWrapper& Renderer::TextureWrapper::draw_quad(const Pos3i& pos) {
-  return draw_quad(pos,tex.size());
+  return draw_quad(pos,texture.size());
 }
 
 Renderer::TextureWrapper& Renderer::TextureWrapper::draw_quad(const Pos3i& pos,const Size2i& size) {
@@ -306,7 +379,7 @@ Renderer::TextureWrapper& Renderer::TextureWrapper::draw_quad(const Pos3i& pos,c
 }
 
 Renderer::SpriteWrapper::SpriteWrapper(Renderer& ren,const Sprite& sprite)
-  : ren(ren),sprite(sprite) {}
+  : ren{ren},sprite{sprite} {}
 
 Renderer::SpriteWrapper& Renderer::SpriteWrapper::draw_quad(const Pos3i& pos) {
   return draw_quad(pos,sprite.size());
@@ -319,7 +392,7 @@ Renderer::SpriteWrapper& Renderer::SpriteWrapper::draw_quad(const Pos3i& pos,con
 }
 
 Renderer::SpriteAtlasWrapper::SpriteAtlasWrapper(Renderer& ren,const SpriteAtlas& atlas)
-  : ren(ren),atlas(atlas) {}
+  : ren{ren},atlas{atlas} {}
 
 Renderer::SpriteAtlasWrapper& Renderer::SpriteAtlasWrapper::draw_quad(std::size_t index,const Pos3i& pos) {
   return draw_quad(index,pos,atlas.cell_size());
@@ -349,14 +422,14 @@ Renderer::SpriteAtlasWrapper& Renderer::SpriteAtlasWrapper::draw_quad(const Pos2
 
 Renderer::FontAtlasWrapper::FontAtlasWrapper(Renderer& ren,const FontAtlas& font,const Pos3i& pos,
                                              const Size2i& rune_size,const Size2i& spacing)
-  : ren(ren),font(font),init_pos(pos),pos(pos),rune_size(rune_size),spacing(spacing) {}
+  : ren{ren},font{font},init_pos{pos},pos{pos},rune_size{rune_size},spacing{spacing} {}
 
 Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::draw_bg(const Color4f& color,const Size2i& str_size) {
-  ren.end_tex(); // Temporarily unbind the font texture.
+  ren.end_texture(); // Temporarily unbind the font texture.
   ren.wrap_color(color,[&] {
     ren.draw_quad(Pos3i{pos.x - bg_padding_.w,pos.y - bg_padding_.h,pos.z},calc_total_size(str_size));
   });
-  ren.begin_tex(font.handle()); // Bind back the font texture.
+  ren.begin_texture(font.handle()); // Bind back the font texture.
 
   return *this;
 }
@@ -496,7 +569,7 @@ Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::print_fmt(
         // Styled text: ` }`
         else if(!color_stack.empty()) {
           color_stack.pop();
-          ren.begin_color(!color_stack.empty() ? color_stack.top() : ren.curr_color_);
+          ren.begin_color(!color_stack.empty() ? color_stack.top() : ren.color_);
 
           fmt_it = peek_fmt_it2;
         }
@@ -529,7 +602,7 @@ Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::print_fmt(
   }
 
 break_main_loop:
-  ren.begin_color(ren.curr_color_);
+  ren.begin_color(ren.color_);
 
   return *this;
 }

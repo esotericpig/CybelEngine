@@ -36,11 +36,10 @@ public:
   constexpr Size2<T2> to_size2() const;
 };
 
+static_assert(std::is_aggregate_v<Size2<int>>);
+
 using Size2f = Size2<float>;
 using Size2i = Size2<int>;
-
-static_assert(std::is_aggregate_v<Size2f>);
-static_assert(std::is_aggregate_v<Size2i>);
 
 template <typename T>
 std::ostream& operator<<(std::ostream& out,const Size2<T>& size) {
