@@ -1,0 +1,12 @@
+[
+  # See:
+  # - https://github.com/include-what-you-use/include-what-you-use/blob/master/docs/IWYUMappings.md
+
+  { "ref": "iwyu_internal.imp" },
+
+  # Cybel Engine.
+  { "include": ["@\"cybel/(.*)\"", "public", "<cybel/\\1>", "public" ] },
+
+  # Dantares Engine.
+  { "include": ["@\"Dantares/(.*)\"", "public", "<Dantares/\\1>", "public" ] },
+]

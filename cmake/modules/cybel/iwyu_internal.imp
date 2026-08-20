@@ -1,0 +1,36 @@
+[
+  # See:
+  # - https://github.com/include-what-you-use/include-what-you-use/blob/master/docs/IWYUMappings.md
+
+  # Std.
+  { "include": ["<bits/chrono.h>", "private", "<chrono>", "public"] },
+  { "include": ["<bits/std_abs.h>", "private", "<cmath>", "public"] },
+  # - Suggests <stdlib.h>.
+  { symbol: [ "abs", "full", "<cmath>", "public" ] },
+  # - Suggests <iosfwd>.
+  { symbol: [ "ostream", "full", "<ostream>", "public" ] },
+
+  # SDL.
+  { "include": ["@<(SDL[0-9]*/)?SDL_.*>", "private", "\"cybel/wraps/sdl.h\"", "public"] },
+
+  # OpenGL.
+  { "include": ["@<GL/.+>", "private", "\"cybel/wraps/opengl.h\"", "public"] },
+  { "include": ["@<GLES[0-9]*/.+>", "private", "\"cybel/wraps/opengl.h\"", "public"] },
+
+  # GLM.
+  # - https://github.com/g-truc/glm/blob/master/manual.md#-12-using-separated-headers
+  { "include": ["<glm/detail/func_trigonometric.inl>", "private", "<glm/trigonometric.hpp>", "public"] },
+  { "include": ["<glm/detail/qualifier.hpp>", "private", "<glm/common.hpp>", "public"] },
+  { "include": ["@<glm/detail/type_mat([0-9]+x[0-9]+)\\.(inl|hpp)>", "private", "<glm/mat\\1.hpp>", "public"] },
+  { "include": ["@<glm/detail/type_vec([0-9]+)\\.(inl|hpp)>", "private", "<glm/vec\\1.hpp>", "public"] },
+  { "include": ["@<glm/ext/(.+)\\.inl>", "private", "<glm/ext/\\1.hpp>", "public"] },
+  { "include": ["@<glm/gtc/(.+)\\.inl>", "private", "<glm/gtc/\\1.hpp>", "public"] },
+  { "symbol": ["glm::mat4", "full", "<glm/mat4x4.hpp>", "public"] },
+  { "symbol": ["glm::vec2", "full", "<glm/vec2.hpp>", "public"] },
+  { "symbol": ["glm::vec3", "full", "<glm/vec3.hpp>", "public"] },
+  { "symbol": ["glm::vec4", "full", "<glm/vec4.hpp>", "public"] },
+
+  # Emscripten.
+  { "include": [ "<emscripten.h>", "private", "\"cybel/wraps/emscripten.h\"", "public" ] },
+  { "include": [ "@<emscripten/.+>", "private", "\"cybel/wraps/emscripten.h\"", "public" ] },
+]
