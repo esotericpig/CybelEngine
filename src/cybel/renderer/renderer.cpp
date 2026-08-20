@@ -13,9 +13,9 @@
 #include "cybel/wraps/sdl.h"
 
 #if defined(CYBEL_RENDERER_GLES)
-  #include "cybel/renderer/gles/gles_renderer.h"
+  #include "cybel/renderer/gles/renderer.h"
 #else // CYBEL_RENDERER_GL
-  #include "cybel/renderer/gl/gl_renderer.h"
+  #include "cybel/renderer/gl/renderer.h"
 #endif
 
 #include <algorithm>

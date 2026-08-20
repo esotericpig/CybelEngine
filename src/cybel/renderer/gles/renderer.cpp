@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-#include "gles_renderer.h"
+#include "renderer.h"
 
 #if defined(CYBEL_RENDERER_GLES)
 
