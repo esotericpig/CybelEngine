@@ -48,7 +48,7 @@ public:
 
     int fps = kFallbackFps;
     bool vsync = true;
-    Color4f clear_color = Color4f::kBlack;
+    Color4f clear_color = ColorConsts::kBlack;
 
     /// All:
     ///   IMG_INIT_AVIF | IMG_INIT_JPG  | IMG_INIT_JXL | IMG_INIT_PNG |

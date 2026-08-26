@@ -95,13 +95,15 @@ endif()
 #===========================================
 # Executables
 #===========================================
-set(examples
+set(example_names
     00_window
 )
 
-foreach(example IN LISTS examples)
+foreach(example_name IN LISTS example_names)
+  set(example "${example_name}")
+
   add_executable("${example}" WIN32
-      "${example}.cpp"
+      "${example_name}.cpp"
   )
 
   if(EMSCRIPTEN)

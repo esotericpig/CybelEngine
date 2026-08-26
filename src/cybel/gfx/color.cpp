@@ -16,9 +16,12 @@
 namespace cybel {
 
 Color4f Color4f::hex(std::string_view str,const Color4f& fallback) noexcept {
-  if(str.length() >= 2 && str[0] == '0' && (str[1] == 'x' || str[1] == 'X')) {
+  if(!str.empty() && str[0] == '#') {
+    str.remove_prefix(1);
+  } else if(str.length() >= 2 && str[0] == '0' && (str[1] == 'x' || str[1] == 'X')) {
     str.remove_prefix(2);
   }
+
   if(str.empty()) { return fallback; }
 
   // RGBA: 11223344

@@ -18,8 +18,8 @@
 
 namespace cybel {
 
-/// This class is a bit odd in that it can be a Zombie, which
-/// allows audio to be completely optional if the audio system doesn't load.
+/// This class can be a Zombie, which allows audio to be optional
+/// if the audio system doesn't load.
 ///
 /// Because of this, the functions take in pointers.
 /// So if the audio system doesn't load, you can avoid loading the audio
@@ -27,7 +27,7 @@ namespace cybel {
 /// without having to write additional if-statements around the calls.
 ///
 /// Example:
-///   @code
+/// @code
 ///   AudioPlayer audio_player{MIX_INIT_OGG};
 ///   std::unique_ptr<Music> music{};
 ///
@@ -42,7 +42,7 @@ namespace cybel {
 ///   // If the music didn't load, no problem.
 ///   audio_player.play_music(music.get());
 ///   audio_player.play_music(nullptr); // No-op, no err, no prob!
-///   @endcode
+/// @endcode
 class AudioPlayer final {
 public:
   /// All:
@@ -70,7 +70,7 @@ public:
   void play_sound(const Sound* sound);
 
   void set_music_pos(const Duration& pos);
-  void set_music_pos_to_rand(const Duration& fallback = Duration::kZero);
+  void set_music_pos_to_rand(const Duration& fallback = DurationConsts::kZero);
 
   bool is_alive() const;
   bool is_music_playing() const;

@@ -1,4 +1,3 @@
-
 #ifndef CYBEL_EXAMPLES_COMMON_H_
 #define CYBEL_EXAMPLES_COMMON_H_
 
@@ -37,5 +36,5 @@ inline auto example_asset_dirs() -> std::initializer_list<std::filesystem::path>
   };
 }
 
-} // namespace cybel
+} // namespace cybel::examples
 #endif

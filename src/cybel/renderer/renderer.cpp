@@ -9,7 +9,6 @@
 
 #include "cybel/core/cybel_error.h"
 #include "cybel/renderer/gl_common.h"
-#include "cybel/text/rune_view.h"
 #include "cybel/wraps/sdl.h"
 
 #if defined(CYBEL_RENDERER_GLES)
@@ -21,41 +20,32 @@
 #include <algorithm>
 #include <cassert>
 #include <iostream>
-#include <stack>
 #include <utility>
 
 namespace cybel {
 
-std::unique_ptr<Renderer> Renderer::build(const Size2i& size,const Size2i& target_size,
+std::unique_ptr<Renderer> Renderer::build(AssetMan& assets,const Size2i& size,const Size2i& target_size,
                                           const Color4f& clear_color) {
 #if defined(CYBEL_RENDERER_GLES)
-  return std::make_unique<gles::Renderer>(size,target_size,clear_color);
+  using RendererImp = gles::Renderer;
 #else // CYBEL_RENDERER_GL
-  return std::make_unique<gl::Renderer>(size,target_size,clear_color);
+  using RendererImp = gl::Renderer;
 #endif
+
+  return std::make_unique<RendererImp>(assets,size,target_size,clear_color);
 }
 
-Renderer::Renderer(const Size2i& size,const Size2i& target_size,const Color4f& clear_color)
-  : clear_color_{clear_color} {
-  // Ensure 1+ to avoid divides by 0.
-  view_.init_size = Size2i{std::max(size.w,1),std::max(size.h,1)};
+Renderer::Renderer(AssetMan& assets,const Size2i& size,const Size2i& target_size,const Color4f& clear_color)
+  : asset_man_{assets},
+    clear_color_{clear_color},
+    font_atlas_brush_{*this,asset_man_.missing_font_atlas()} {
+  // Ensure 1+ to prevent divides by 0.
+  view_.init_size.w = std::max(static_cast<float>(size.w),1.0f);
+  view_.init_size.h = std::max(static_cast<float>(size.h),1.0f);
   view_.size = view_.init_size;
-  view_.target_size = Size2i{std::max(target_size.w,1),std::max(target_size.h,1)};
-
-  // Add all standard colors.
-  font_colors_["black"] = Color4f::kBlack;
-  font_colors_["blue"] = Color4f::kBlue;
-  font_colors_["brown"] = Color4f::kBrown;
-  font_colors_["copper"] = Color4f::kCopper;
-  font_colors_["cyan"] = Color4f::kCyan;
-  font_colors_["green"] = Color4f::kGreen;
-  font_colors_["hotpink"] = Color4f::kHotPink;
-  font_colors_["magenta"] = Color4f::kMagenta;
-  font_colors_["pink"] = Color4f::kPink;
-  font_colors_["purple"] = Color4f::kPurple;
-  font_colors_["red"] = Color4f::kRed;
-  font_colors_["white"] = Color4f::kWhite;
-  font_colors_["yellow"] = Color4f::kYellow;
+  // Ensure 1+ to prevent divides by 0.
+  view_.target_size.w = std::max(static_cast<float>(target_size.w),1.0f);
+  view_.target_size.h = std::max(static_cast<float>(target_size.h),1.0f);
 
   reinit_gpu();
 }
@@ -84,35 +74,39 @@ void Renderer::reinit_gpu() {
   }
 }
 
-void Renderer::on_gpu_context_loss(GpuContextKey) {
-  tex_handle_ = 0;
-}
+void Renderer::on_gpu_context_loss(GpuContextKey) {}
 
 void Renderer::on_gpu_context_restore(GpuContextKey) {
-  tex_handle_ = 0;
-
   GlCommon::clear_errors();
   reinit_gpu();
+
+  font_atlas_brush_.set_font(asset_man_.missing_font_atlas());
 }
 
-void Renderer::on_gpu_gfx_reload(GpuContextKey) {}
+void Renderer::on_gpu_gfx_reload(GpuContextKey) {
+  font_atlas_brush_.set_font(asset_man_.missing_font_atlas());
+}
+
+void Renderer::sync_size() {
+  resize(view_.size.to_size2<int>());
+}
 
 void Renderer::resize(const Size2i& size) {
   // Allow resize even if the width & height haven't changed.
   // - If decide to change this logic, need to allow force resize so can resize on init.
 
-  // Ensure 1+ to avoid divides by 0.
-  view_.size.w = std::max(size.w,1);
-  view_.size.h = std::max(size.h,1);
+  // Ensure 1+ to prevent divides by 0.
+  view_.size.w = static_cast<float>(std::max(size.w,1));
+  view_.size.h = static_cast<float>(std::max(size.h,1));
 
-  // `target_size` should never be 0 (checked in ctor).
-  assert(view_.target_size.w > 0 && view_.target_size.h > 0);
+  // Should never be 0, due to check in ctor.
+  assert(view_.target_size.w > 0.0f && view_.target_size.h > 0.0f);
 
-  view_.scale.x = static_cast<float>(view_.size.w) / static_cast<float>(view_.target_size.w);
-  view_.scale.y = static_cast<float>(view_.size.h) / static_cast<float>(view_.target_size.h);
+  view_.scale.x = view_.size.w / view_.target_size.w;
+  view_.scale.y = view_.size.h / view_.target_size.h;
   view_.aspect_scale = std::min(view_.scale.x,view_.scale.y);
 
-  glViewport(0,0,view_.size.w,view_.size.h);
+  glViewport(0,0,static_cast<int>(view_.size.w),static_cast<int>(view_.size.h));
 }
 
 void Renderer::clear_view() {
@@ -124,16 +118,12 @@ Renderer& Renderer::begin_auto_center_scale() {
 }
 
 Renderer& Renderer::begin_auto_anchor_scale(const Pos2f& anchor) {
-  const auto w = static_cast<float>(view_.size.w);
-  const auto h = static_cast<float>(view_.size.h);
-  const auto tw = static_cast<float>(view_.target_size.w);
-  const auto th = static_cast<float>(view_.target_size.h);
-
   scale_.x = view_.aspect_scale;
   scale_.y = view_.aspect_scale;
   aspect_scale_ = view_.aspect_scale;
-  offset_.x = (w - (tw * scale_.x)) * anchor.x;
-  offset_.y = (h - (th * scale_.y)) * anchor.y;
+
+  offset_.x = (view_.size.w - (view_.target_size.w * scale_.x)) * anchor.x;
+  offset_.y = (view_.size.h - (view_.target_size.h * scale_.y)) * anchor.y;
 
   return *this;
 }
@@ -147,17 +137,17 @@ Renderer& Renderer::begin_auto_scale() {
 }
 
 Renderer& Renderer::end_scale() {
+  offset_.x = 0.0f;
+  offset_.y = 0.0f;
   scale_.x = 1.0f;
   scale_.y = 1.0f;
   aspect_scale_ = 1.0f;
-  offset_.x = 0.0f;
-  offset_.y = 0.0f;
 
   return *this;
 }
 
-Renderer& Renderer::begin_add_blend() {
-  return begin_blend(kAddBlendMode);
+Renderer& Renderer::begin_add_alpha_blend() {
+  return begin_blend(kAddAlphaBlendMode);
 }
 
 Renderer& Renderer::begin_blend(const BlendMode& mode) {
@@ -179,20 +169,6 @@ void Renderer::set_blend(const BlendMode& mode) {
   blend_mode_ = mode;
 }
 
-Renderer& Renderer::wrap_add_blend(const WrapCallback& callback) {
-  const auto prev_blend = blend_mode_;
-
-  begin_blend(kAddBlendMode);
-  blend_mode_ = kAddBlendMode;
-
-  callback();
-
-  begin_blend(prev_blend);
-  blend_mode_ = prev_blend;
-
-  return *this;
-}
-
 Renderer& Renderer::begin_color(const Color4f& color) {
   color_ = color;
 
@@ -200,36 +176,26 @@ Renderer& Renderer::begin_color(const Color4f& color) {
 }
 
 Renderer& Renderer::end_color() {
-  color_ = Color4f::kWhite;
+  color_ = ColorConsts::kWhite;
 
   return *this;
 }
 
-Renderer& Renderer::wrap_color(const Color4f& color,const WrapCallback& callback) {
-  const auto prev_color = color_;
-
-  begin_color(color);
-  color_ = color;
-
-  callback();
-
-  begin_color(prev_color);
-  color_ = prev_color;
+Renderer& Renderer::begin_rotate(float angle_degrees,const Pos3f& axis) {
+  push_model_matrix();
+  rotate_model_matrix(angle_degrees,axis);
+  update_model_matrix();
 
   return *this;
 }
 
-Renderer& Renderer::begin_rotate(const Pos3i& pos,float angle_degrees,const Pos3f& axis) {
-  const Pos3f scaled_pos{
-    offset_.x + (static_cast<float>(pos.x) * scale_.x),
-    offset_.y + (static_cast<float>(pos.y) * scale_.y),
-    static_cast<float>(pos.z)
-  };
+Renderer& Renderer::begin_rotate(float angle_degrees,const Pos3f& pivot,const Pos3f& axis) {
+  const Pos3f scaled_pivot = calc_scaled_pos(pivot);
 
   push_model_matrix();
-  translate_model_matrix(scaled_pos);
+  translate_model_matrix(scaled_pivot);
   rotate_model_matrix(angle_degrees,axis);
-  translate_model_matrix(-scaled_pos);
+  translate_model_matrix(-scaled_pivot);
   update_model_matrix();
 
   return *this;
@@ -241,412 +207,509 @@ Renderer& Renderer::end_rotate() {
   return *this;
 }
 
-Renderer& Renderer::wrap_rotate(const Pos3i& pos,float angle_degrees,const WrapCallback& callback) {
-  begin_rotate(pos,angle_degrees);
-  callback();
-  end_rotate();
+Renderer& Renderer::draw_quad(const Pos3f& pos,const Size2f& size,const Color4f& color) {
+  const auto scaled_size = calc_scaled_size(size);
+
+  if(scaled_size.w == 0.0f || scaled_size.h == 0.0f) { return *this; }
+
+  const auto scaled_pos = calc_scaled_pos(pos);
+  const auto picked_color = pick_color(color);
+
+  draw_quad_raw(scaled_pos,scaled_size,picked_color);
 
   return *this;
 }
 
-Renderer& Renderer::draw_quad(const Pos3i& pos,const Size2i& size) {
-  draw_quad(build_scaled_bounds(pos,size));
+Renderer& Renderer::draw_quad(const Pos3f& pos,const DrawQuadParams& p) {
+  const auto scaled_size = calc_scaled_size(p.size,p.scale,p.scales);
 
-  return *this;
-}
+  if(scaled_size.w == 0.0f || scaled_size.h == 0.0f) { return *this; }
 
-Renderer& Renderer::draw_quad(const Pos4f& src,const Pos3i& pos,const Size2i& size) {
-  draw_quad(src,build_scaled_bounds(pos,size));
+  const auto scaled_pos = calc_scaled_pos(pos);
+  const auto picked_color = pick_color(p.color);
 
-  return *this;
-}
-
-Renderer& Renderer::begin_texture(const Texture& texture) {
-  return begin_texture(texture.handle());
-}
-
-Renderer& Renderer::begin_texture(GLuint handle) {
-  tex_handle_ = handle;
-
-  return *this;
-}
-
-Renderer& Renderer::end_texture() {
-  tex_handle_ = 0;
-
-  return *this;
-}
-
-Renderer& Renderer::wrap_texture(const Texture& texture,const WrapTextureCallback& callback) {
-  return wrap_texture(texture,Texture::kFullSrcBounds,callback);
-}
-
-Renderer& Renderer::wrap_texture(const Texture& texture,const Pos4f& src,
-                                 const WrapTextureCallback& callback) {
-  TextureWrapper wrapper{*this,texture,src};
-
-  return wrap_texture(texture.handle(),[&] { callback(wrapper); });
-}
-
-Renderer& Renderer::wrap_texture(GLuint handle,const WrapCallback& callback) {
-  const auto prev_tex = tex_handle_;
-
-  begin_texture(handle);
-  tex_handle_ = handle;
-
-  callback();
-
-  if(prev_tex != 0) {
-    begin_texture(prev_tex);
+  if(p.rot_angle == 0.0f) {
+    draw_quad_raw(scaled_pos,scaled_size,picked_color);
   } else {
-    end_texture();
+    const auto scaled_rot_pivot = calc_scaled_rot_pivot(
+      scaled_pos,scaled_size,p.rot_angle,p.rot_pivot,p.rot_offset
+    );
+
+    draw_quad_raw(scaled_pos,scaled_size,picked_color,p.rot_angle,scaled_rot_pivot,p.rot_axis);
   }
-  tex_handle_ = prev_tex;
 
   return *this;
 }
 
-Renderer& Renderer::wrap_sprite(const Sprite& sprite,const WrapSpriteCallback& callback) {
-  SpriteWrapper wrapper{*this,sprite};
+void Renderer::draw_quad_raw(const Pos3f& pos,const Size2f& size,const Color4f& color,float rot_angle,
+                             const Pos3f& rot_pivot,const Pos3f& rot_axis) {
+  push_model_matrix();
+  translate_model_matrix(rot_pivot);
+  rotate_model_matrix(rot_angle,rot_axis);
+  translate_model_matrix(-rot_pivot);
+  update_model_matrix();
 
-  return wrap_texture(sprite.handle(),[&] { callback(wrapper); });
+  draw_quad_raw(pos,size,color);
+
+  pop_model_matrix();
 }
 
-Renderer& Renderer::wrap_sprite_atlas(const SpriteAtlas& atlas,const WrapSpriteAtlasCallback& callback) {
-  SpriteAtlasWrapper wrapper{*this,atlas};
-
-  return wrap_texture(atlas.handle(),[&] { callback(wrapper); });
+Renderer& Renderer::draw(const Texture& texture,const Pos3f& pos,const Size2f& size,const Color4f& tint) {
+  return draw_texture_imp(texture.handle(),pos,texture.size(),size,tint,texture.tex_size(),
+                          texture.src_rect());
 }
 
-Renderer& Renderer::wrap_font_atlas(const FontAtlas& font,const Pos3i& pos,
-                                    const WrapFontAtlasCallback& callback) {
-  return wrap_font_atlas(font,pos,font.cell_size(),callback);
+Renderer& Renderer::draw(const Texture& texture,const Pos3f& pos,const Color4f& tint) {
+  return draw_texture_imp(texture.handle(),pos,texture.size(),tint,texture.tex_size(),texture.src_rect());
 }
 
-Renderer& Renderer::wrap_font_atlas(const FontAtlas& font,const Pos3i& pos,const Size2i& rune_size,
-                                    const WrapFontAtlasCallback& callback) {
-  return wrap_font_atlas(font,pos,rune_size,font.spacing(),callback);
+Renderer& Renderer::draw(const Texture& texture,const Pos3f& pos,const DrawTextureParams& p) {
+  return draw_texture_imp(texture.handle(),pos,texture.size(),p,texture.tex_size(),texture.src_rect());
 }
 
-Renderer& Renderer::wrap_font_atlas(const FontAtlas& font,const Pos3i& pos,const Size2i& rune_size,
-                                    const Size2i& spacing,const WrapFontAtlasCallback& callback) {
-  FontAtlasWrapper wrapper{*this,font,pos,rune_size,spacing};
+Renderer& Renderer::draw_texture_imp(GLuint handle,const Pos3f& pos,const Size2f& size,
+                                     const Size2f& custom_size,const Color4f& tint,const Size2f& tex_size,
+                                     const Rect4f& src_rect) {
+  return draw_texture_imp(handle,pos,pick_size(size,custom_size),tint,tex_size,src_rect);
+}
 
-  return wrap_texture(font.handle(),[&] { callback(wrapper); });
+Renderer& Renderer::draw_texture_imp(GLuint handle,const Pos3f& pos,const Size2f& size,const Color4f& tint,
+                                     const Size2f& tex_size,const Rect4f& src_rect) {
+  auto scaled_size = calc_scaled_size(size);
+
+  if(scaled_size.w == 0.0f || scaled_size.h == 0.0f) { return *this; }
+
+  bool flip_w = false;
+  bool flip_h = false;
+
+  if(scaled_size.w < 0.0f) {
+    scaled_size.w = -scaled_size.w;
+    flip_w = true;
+  }
+  if(scaled_size.h < 0.0f) {
+    scaled_size.h = -scaled_size.h;
+    flip_h = true;
+  }
+
+  const auto scaled_pos = calc_scaled_pos(pos);
+  const auto picked_tint = pick_color(tint);
+  const auto uv_bounds = calc_uv_bounds(tex_size,src_rect,flip_w,flip_h);
+
+  draw_texture_raw(handle,scaled_pos,scaled_size,picked_tint,uv_bounds);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_texture_imp(GLuint handle,const Pos3f& pos,const Size2f& size,
+                                     const DrawTextureParams& p,const Size2f& tex_size,
+                                     const Rect4f& src_rect) {
+  const auto picked_size = pick_size(size,p.size);
+  auto scaled_size = calc_scaled_size(picked_size,p.scale,p.scales);
+
+  if(scaled_size.w == 0.0f || scaled_size.h == 0.0f) { return *this; }
+
+  bool flip_w = p.flip_w;
+  bool flip_h = p.flip_h;
+
+  if(scaled_size.w < 0.0f) {
+    scaled_size.w = -scaled_size.w;
+    flip_w = true;
+  }
+  if(scaled_size.h < 0.0f) {
+    scaled_size.h = -scaled_size.h;
+    flip_h = true;
+  }
+
+  const auto scaled_pos = calc_scaled_pos(pos);
+  const auto picked_tint = pick_color(p.tint);
+  const auto uv_bounds = calc_uv_bounds(tex_size,src_rect,p.src_scale,p.src_scales,p.src_rect,flip_w,flip_h);
+
+  if(p.rot_angle == 0.0f) {
+    draw_texture_raw(handle,scaled_pos,scaled_size,picked_tint,uv_bounds);
+  } else {
+    const auto scaled_rot_pivot = calc_scaled_rot_pivot(
+      scaled_pos,scaled_size,p.rot_angle,p.rot_pivot,p.rot_offset
+    );
+
+    draw_texture_raw(handle,scaled_pos,scaled_size,picked_tint,uv_bounds,p.rot_angle,scaled_rot_pivot,
+                     p.rot_axis);
+  }
+
+  return *this;
+}
+
+void Renderer::draw_texture_raw(GLuint handle,const Pos3f& pos,const Size2f& size,const Color4f& tint,
+                                const Pos4f& uv_bounds,float rot_angle,const Pos3f& rot_pivot,
+                                const Pos3f& rot_axis) {
+  push_model_matrix();
+  translate_model_matrix(rot_pivot);
+  rotate_model_matrix(rot_angle,rot_axis);
+  translate_model_matrix(-rot_pivot);
+  update_model_matrix();
+
+  draw_texture_raw(handle,pos,size,tint,uv_bounds);
+
+  pop_model_matrix();
+}
+
+Renderer& Renderer::draw(const Sprite& sprite,const Pos3f& pos,const Size2f& size,const Color4f& tint) {
+  return draw_texture_imp(sprite.tex_handle(),pos,sprite.size(),size,tint,sprite.tex_size(),
+                          sprite.src_rect());
+}
+
+Renderer& Renderer::draw(const Sprite& sprite,const Pos3f& pos,const Color4f& tint) {
+  return draw_texture_imp(sprite.tex_handle(),pos,sprite.size(),tint,sprite.tex_size(),sprite.src_rect());
+}
+
+Renderer& Renderer::draw(const Sprite& sprite,const Pos3f& pos,const DrawTextureParams& p) {
+  return draw_texture_imp(sprite.tex_handle(),pos,sprite.size(),p,sprite.tex_size(),sprite.src_rect());
+}
+
+Renderer& Renderer::draw(const SpriteAtlas& atlas,const Pos2i& cell,const Pos3f& pos,const Size2f& size,
+                         const Color4f& tint) {
+  return draw_texture_imp(atlas.tex_handle(),pos,atlas.cell_size(),size,tint,atlas.tex_size(),
+                          atlas.src_rect(cell));
+}
+
+Renderer& Renderer::draw(const SpriteAtlas& atlas,const Pos2i& cell,const Pos3f& pos,const Color4f& tint) {
+  return draw_texture_imp(atlas.tex_handle(),pos,atlas.cell_size(),tint,atlas.tex_size(),
+                          atlas.src_rect(cell));
+}
+
+Renderer& Renderer::draw(const SpriteAtlas& atlas,const Pos2i& cell,const Pos3f& pos,
+                         const DrawTextureParams& p) {
+  return draw_texture_imp(atlas.tex_handle(),pos,atlas.cell_size(),p,atlas.tex_size(),atlas.src_rect(cell));
+}
+
+Renderer& Renderer::draw(const SpriteAtlas& atlas,std::size_t index,const Pos3f& pos,const Size2f& size,
+                         const Color4f& tint) {
+  return draw_texture_imp(atlas.tex_handle(),pos,atlas.cell_size(),size,tint,atlas.tex_size(),
+                          atlas.src_rect(index));
+}
+
+Renderer& Renderer::draw(const SpriteAtlas& atlas,std::size_t index,const Pos3f& pos,const Color4f& tint) {
+  return draw_texture_imp(atlas.tex_handle(),pos,atlas.cell_size(),tint,atlas.tex_size(),
+                          atlas.src_rect(index));
+}
+
+Renderer& Renderer::draw(const SpriteAtlas& atlas,std::size_t index,const Pos3f& pos,
+                         const DrawTextureParams& p) {
+  return draw_texture_imp(atlas.tex_handle(),pos,atlas.cell_size(),p,atlas.tex_size(),atlas.src_rect(index));
+}
+
+Renderer& Renderer::draw_text(const FontAtlasStyle& font,std::string_view text,const Pos3f& pos,
+                              float font_size,const Color4f& font_color) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font_style(asset_man_,font)
+      .set_maybe(pos,font_size,font_color)
+      .print(text);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_text(const FontAtlasStyle& font,std::string_view text,const Pos3f& pos,
+                              const Color4f& font_color) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font_style(asset_man_,font)
+      .set_maybe(pos,font_color)
+      .print(text);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_text(const FontAtlasStyle& font,std::string_view text,const Pos3f& pos,
+                              const DrawTextParams& p) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font_style(asset_man_,font)
+      .set_maybe(pos,p)
+      .print(text);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_text(const FontAtlasStyle& font,char32_t rune,const Pos3f& pos,float font_size,
+                              const Color4f& font_color) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font_style(asset_man_,font)
+      .set_maybe(pos,font_size,font_color)
+      .print(rune);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_text(const FontAtlasStyle& font,char32_t rune,const Pos3f& pos,
+                              const Color4f& font_color) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font_style(asset_man_,font)
+      .set_maybe(pos,font_color)
+      .print(rune);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_text(const FontAtlasStyle& font,char32_t rune,const Pos3f& pos,
+                              const DrawTextParams& p) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font_style(asset_man_,font)
+      .set_maybe(pos,p)
+      .print(rune);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_text(FontAtlas& font,std::string_view text,const Pos3f& pos,float font_size,
+                              const Color4f& font_color) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font(font)
+      .set_maybe(pos,font_size,font_color)
+      .print(text);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_text(FontAtlas& font,std::string_view text,const Pos3f& pos,
+                              const DrawTextParams& p) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font(font)
+      .set_maybe(pos,p)
+      .print(text);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_text(FontAtlas& font,char32_t rune,const Pos3f& pos,float font_size,
+                              const Color4f& font_color) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font(font)
+      .set_maybe(pos,font_size,font_color)
+      .print(rune);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_text(FontAtlas& font,char32_t rune,const Pos3f& pos,const DrawTextParams& p) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font(font)
+      .set_maybe(pos,p)
+      .print(rune);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_rtext(const FontAtlasStyle& font,std::string_view rtext,const Pos3f& pos,
+                               float font_size,const Color4f& font_color) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font_style(asset_man_,font)
+      .set_maybe(pos,font_size,font_color)
+      .print_rt(rtext);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_rtext(const FontAtlasStyle& font,std::string_view rtext,const Pos3f& pos,
+                               const Color4f& font_color) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font_style(asset_man_,font)
+      .set_maybe(pos,font_color)
+      .print_rt(rtext);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_rtext(const FontAtlasStyle& font,std::string_view rtext,const Pos3f& pos,
+                               const DrawTextParams& p) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font_style(asset_man_,font)
+      .set_maybe(pos,p)
+      .print_rt(rtext);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_rtext(FontAtlas& font,std::string_view rtext,const Pos3f& pos,float font_size,
+                               const Color4f& font_color) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font(font)
+      .set_maybe(pos,font_size,font_color)
+      .print_rt(rtext);
+
+  return *this;
+}
+
+Renderer& Renderer::draw_rtext(FontAtlas& font,std::string_view rtext,const Pos3f& pos,
+                               const DrawTextParams& p) {
+  font_atlas_brush_
+      .reset_params()
+      .set_font(font)
+      .set_maybe(pos,p)
+      .print_rt(rtext);
+
+  return *this;
+}
+
+FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f& pos,float font_size,
+                                          const Color4f& font_color) {
+  FontAtlasBrush brush{*this,asset_man_,font};
+  brush.set_maybe(pos,font_size,font_color);
+
+  return brush;
+}
+
+FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f& pos,
+                                          const Color4f& font_color) {
+  FontAtlasBrush brush{*this,asset_man_,font};
+  brush.set_maybe(pos,font_color);
+
+  return brush;
+}
+
+FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f& pos,
+                                          const DrawTextParams& p) {
+  FontAtlasBrush brush{*this,asset_man_,font};
+  brush.set_maybe(pos,p);
+
+  return brush;
+}
+
+FontAtlasBrush Renderer::font_atlas_brush(FontAtlas& font,const Pos3f& pos,float font_size,
+                                          const Color4f& font_color) {
+  FontAtlasBrush brush{*this,font};
+  brush.set_maybe(pos,font_size,font_color);
+
+  return brush;
+}
+
+FontAtlasBrush Renderer::font_atlas_brush(FontAtlas& font,const Pos3f& pos,const DrawTextParams& p) {
+  FontAtlasBrush brush{*this,font};
+  brush.set_maybe(pos,p);
+
+  return brush;
 }
 
 void Renderer::rotate_model_matrix(float angle_degrees) {
-  rotate_model_matrix(angle_degrees,kDefaultRotationAxis);
+  rotate_model_matrix(angle_degrees,DrawParams::kDefaultRotationAxis);
 }
 
 void Renderer::update_model_matrix() {}
 
-Pos5f Renderer::build_scaled_bounds(const Pos3i& pos,const Size2i& size) const {
-  const auto x1 = offset_.x + (static_cast<float>(pos.x) * scale_.x);
-  const auto y1 = offset_.y + (static_cast<float>(pos.y) * scale_.y);
-  const auto x2 = x1 + (static_cast<float>(size.w) * aspect_scale_);
-  const auto y2 = y1 + (static_cast<float>(size.h) * aspect_scale_);
-  const auto z = static_cast<float>(pos.z);
-
-  return Pos5f{x1,y1,x2,y2,z};
+Size2f Renderer::pick_size(const Size2f& size,const Size2f& custom_size) const {
+  return (custom_size == SizeConsts::kUnset2f) ? size : custom_size;
 }
 
-void Renderer::set_font_color(const std::string& name,const Color4f& color) {
-  font_colors_[name] = color;
+Color4f Renderer::pick_color(const Color4f& color) const {
+  return (color == ColorConsts::kUnset) ? color_ : color;
+}
+
+Pos3f Renderer::calc_scaled_pos(const Pos3f& pos) const {
+  return Pos3f{
+    .x = offset_.x + (pos.x * scale_.x),
+    .y = offset_.y + (pos.y * scale_.y),
+    .z = pos.z,
+  };
+}
+
+Size2f Renderer::calc_scaled_size(const Size2f& size) const {
+  return Size2f{
+    .w = size.w * aspect_scale_,
+    .h = size.h * aspect_scale_,
+  };
+}
+
+Size2f Renderer::calc_scaled_size(const Size2f& size,float scale,const Size2f& scales) const {
+  return calc_scaled_size(Size2f{
+    .w = size.w * ((scales.w == 1.0f) ? scale : scales.w),
+    .h = size.h * ((scales.h == 1.0f) ? scale : scales.h),
+  });
+}
+
+Pos3f Renderer::calc_scaled_rot_pivot(const Pos3f& scaled_pos,const Size2f& scaled_size,float angle_degrees,
+                                      const Size2f& pivot_ratio,const Pos3f& pivot_offset) const {
+  if(angle_degrees == 0.0f) { return scaled_pos; }
+
+  auto pivot = scaled_pos;
+
+  if(pivot_offset == PosConsts::kUnset3f) {
+    pivot.x += scaled_size.w * pivot_ratio.w;
+    pivot.y += scaled_size.h * pivot_ratio.h;
+  } else {
+    pivot.x += pivot_offset.x * scale_.x;
+    pivot.y += pivot_offset.y * scale_.y;
+    pivot.z += pivot_offset.z;
+  }
+
+  return pivot;
+}
+
+Pos4f Renderer::calc_uv_bounds(const Size2f& tex_size,const Rect4f& src_rect,bool flip_w,bool flip_h) const {
+  // Should never be 0, due to logic in Texture.
+  assert(tex_size.w > 0.0f && tex_size.h > 0.0f);
+
+  Pos4f uv_bounds{
+    .x1 = src_rect.x() / tex_size.w,
+    .y1 = src_rect.y() / tex_size.h,
+    .x2 = (src_rect.x() + src_rect.w()) / tex_size.w,
+    .y2 = (src_rect.y() + src_rect.h()) / tex_size.h,
+  };
+
+  if(flip_w) { std::swap(uv_bounds.x1,uv_bounds.x2); }
+  if(flip_h) { std::swap(uv_bounds.y1,uv_bounds.y2); }
+
+  return uv_bounds;
+}
+
+Pos4f Renderer::calc_uv_bounds(const Size2f& tex_size,const Rect4f& src_rect,float src_scale,
+                               const Size2f& src_scales,const Rect4f& custom_src_rect,bool flip_w,
+                               bool flip_h) const {
+  if(custom_src_rect != RectConsts::kUnset4f) {
+    return calc_uv_bounds(tex_size,custom_src_rect,flip_w,flip_h);
+  }
+
+  auto scaled_src_rect = src_rect;
+
+  scaled_src_rect.w() *= (src_scales.w == 1.0f) ? src_scale : src_scales.w;
+  scaled_src_rect.h() *= (src_scales.h == 1.0f) ? src_scale : src_scales.h;
+
+  scaled_src_rect.x() += (src_rect.w() - scaled_src_rect.w()) * 0.5f;
+  scaled_src_rect.y() += (src_rect.h() - scaled_src_rect.h()) * 0.5f;
+
+  return calc_uv_bounds(tex_size,scaled_src_rect,flip_w,flip_h);
+}
+
+void Renderer::set_font_color(std::string name,const Color4f& color) {
+  font_colors_.insert_or_assign(std::move(name),color);
 }
 
 const Viewport& Renderer::view() const { return view_; }
 
 const Color4f& Renderer::clear_color() const { return clear_color_; }
 
-Color4f* Renderer::font_color(const std::string& name) {
+const Color4f& Renderer::color() const { return color_; }
+
+Color4f* Renderer::font_color(std::string_view name) {
+  return const_cast<Color4f*>(std::as_const(*this).font_color(name));
+}
+
+const Color4f* Renderer::font_color(std::string_view name) const {
+  if(name == "root") { return &color_; }
+
   const auto it = font_colors_.find(name);
+  if(it == font_colors_.end()) [[unlikely]] { return nullptr; }
 
-  return (it == font_colors_.end()) ? nullptr : &it->second;
+  return &it->second;
 }
-
-Renderer::TextureWrapper::TextureWrapper(Renderer& ren,const Texture& texture,const Pos4f& src)
-  : ren{ren},texture{texture},src{src} {}
-
-Renderer::TextureWrapper& Renderer::TextureWrapper::draw_quad(const Pos3i& pos) {
-  return draw_quad(pos,texture.size());
-}
-
-Renderer::TextureWrapper& Renderer::TextureWrapper::draw_quad(const Pos3i& pos,const Size2i& size) {
-  ren.draw_quad(src,pos,size);
-
-  return *this;
-}
-
-Renderer::SpriteWrapper::SpriteWrapper(Renderer& ren,const Sprite& sprite)
-  : ren{ren},sprite{sprite} {}
-
-Renderer::SpriteWrapper& Renderer::SpriteWrapper::draw_quad(const Pos3i& pos) {
-  return draw_quad(pos,sprite.size());
-}
-
-Renderer::SpriteWrapper& Renderer::SpriteWrapper::draw_quad(const Pos3i& pos,const Size2i& size) {
-  ren.draw_quad(sprite.src(),pos,size);
-
-  return *this;
-}
-
-Renderer::SpriteAtlasWrapper::SpriteAtlasWrapper(Renderer& ren,const SpriteAtlas& atlas)
-  : ren{ren},atlas{atlas} {}
-
-Renderer::SpriteAtlasWrapper& Renderer::SpriteAtlasWrapper::draw_quad(std::size_t index,const Pos3i& pos) {
-  return draw_quad(index,pos,atlas.cell_size());
-}
-
-Renderer::SpriteAtlasWrapper& Renderer::SpriteAtlasWrapper::draw_quad(std::size_t index,const Pos3i& pos,
-                                                                      const Size2i& size) {
-  const Pos4f* src = atlas.src(index);
-
-  if(src != nullptr) { ren.draw_quad(*src,pos,size); }
-
-  return *this;
-}
-
-Renderer::SpriteAtlasWrapper& Renderer::SpriteAtlasWrapper::draw_quad(const Pos2i& cell,const Pos3i& pos) {
-  return draw_quad(cell,pos,atlas.cell_size());
-}
-
-Renderer::SpriteAtlasWrapper& Renderer::SpriteAtlasWrapper::draw_quad(const Pos2i& cell,const Pos3i& pos,
-                                                                      const Size2i& size) {
-  const Pos4f* src = atlas.src(cell);
-
-  if(src != nullptr) { ren.draw_quad(*src,pos,size); }
-
-  return *this;
-}
-
-Renderer::FontAtlasWrapper::FontAtlasWrapper(Renderer& ren,const FontAtlas& font,const Pos3i& pos,
-                                             const Size2i& rune_size,const Size2i& spacing)
-  : ren{ren},font{font},init_pos{pos},pos{pos},rune_size{rune_size},spacing{spacing} {}
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::draw_bg(const Color4f& color,const Size2i& str_size) {
-  ren.end_texture(); // Temporarily unbind the font texture.
-  ren.wrap_color(color,[&] {
-    ren.draw_quad(Pos3i{pos.x - bg_padding_.w,pos.y - bg_padding_.h,pos.z},calc_total_size(str_size));
-  });
-  ren.begin_texture(font.handle()); // Bind back the font texture.
-
-  return *this;
-}
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::print() { return print_blanks(1); }
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::print(char32_t rune) {
-  const Pos4f* src = font.src(font.rune_index(rune));
-
-  if(src != nullptr) { ren.draw_quad(*src,pos,rune_size); }
-
-  return print();
-}
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::print(std::string_view str) {
-  if(str.empty()) { return *this; }
-
-  for(const auto& r : RuneView{str}) {
-    if(r.rune == '\n') {
-      puts();
-    } else {
-      print(r.rune);
-    }
-  }
-
-  return *this;
-}
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::print_blanks(int count) {
-  pos.x += ((rune_size.w + spacing.w) * count);
-
-  return *this;
-}
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::print_fmt(
-  std::string_view fmt,std::initializer_list<std::string_view> args
-) {
-  if(fmt.empty()) { return *this; }
-
-  const auto fmt_it_end = RuneIterator::end(fmt);
-  const auto args_it_end = args.end();
-
-  auto args_it = args.begin();
-  std::stack<Color4f> color_stack{};
-
-  for(auto fmt_it = RuneIterator::begin(fmt); fmt_it != fmt_it_end; ++fmt_it) {
-    const auto rune1 = fmt_it->rune;
-
-    switch(rune1) {
-      // Handles: `{{`, `{}`, `{<color> `
-      case '{': {
-        if((++fmt_it) == fmt_it_end) {
-          print(rune1);
-          goto break_main_loop;
-        }
-
-        const auto rune2 = fmt_it->rune;
-
-        switch(rune2) {
-          // Escaped: `{{`
-          case '{':
-            print(rune1);
-            break;
-
-          // Arg: `{}`
-          // - Note that this doesn't account for erroneously "escaped" `{}}`, which should be `{{}}`.
-          case '}': {
-            if(args_it != args_it_end) {
-              // Instead, this could call print_fmt() or use its own stack.
-              print(*args_it);
-              ++args_it;
-            } else {
-              // Just print `{}`.
-              print(rune1);
-              print(rune2);
-            }
-          } break;
-
-          // Styled text: `{<color> `
-          default: {
-            const std::size_t first_i = fmt_it->index;
-
-            do {
-              if(fmt_it->rune == ' ') { break; }
-            } while((++fmt_it) != fmt_it_end);
-
-            // No more runes to print with color.
-            if(fmt_it == fmt_it_end) {
-              goto break_main_loop;
-            }
-
-            const auto color_str = fmt.substr(first_i,fmt_it->index - first_i);
-            Color4f color = Color4f::kWhite; // Fallback color.
-
-            // RGB `0x112233` or RGBA `0x11223344`.
-            if(color_str.length() >= 8 && color_str[0] == '0' &&
-               (color_str[1] == 'x' || color_str[1] == 'X')) {
-              color = Color4f::hex(color_str,color);
-            } else {
-              const auto* color_ptr = ren.font_color(std::string{color_str});
-              if(color_ptr) { color = *color_ptr; }
-            }
-
-            color_stack.push(color);
-            ren.begin_color(color);
-          } break;
-        }
-      } break;
-
-      // Handles: ` `, ` }}`, color ` }`
-      case ' ': {
-        const auto peek_fmt_it2 = fmt_it + 1;
-
-        if(peek_fmt_it2 == fmt_it_end) {
-          print(rune1);
-          goto break_main_loop;
-        }
-
-        const auto rune2 = peek_fmt_it2->rune;
-
-        // Just a normal space.
-        if(rune2 != '}') {
-          print(rune1);
-          break; // Process 2nd rune on next iteration.
-        }
-
-        const auto peek_fmt_it3 = peek_fmt_it2 + 1;
-        const auto rune3 = (peek_fmt_it3 != fmt_it_end) ? peek_fmt_it3->rune : 0;
-
-        // Escaped: ` }}`
-        if(rune3 == '}') {
-          print(rune1);
-          print(rune2);
-
-          fmt_it = peek_fmt_it3;
-        }
-        // Styled text: ` }`
-        else if(!color_stack.empty()) {
-          color_stack.pop();
-          ren.begin_color(!color_stack.empty() ? color_stack.top() : ren.color_);
-
-          fmt_it = peek_fmt_it2;
-        }
-      } break;
-
-      // Handles: non-color `}`, `}}`
-      case '}': {
-        print(rune1);
-
-        const auto peek_fmt_it2 = fmt_it + 1;
-
-        if(peek_fmt_it2 == fmt_it_end) {
-          goto break_main_loop;
-        }
-
-        // Escaped: `}}`.
-        if(peek_fmt_it2->rune == '}') {
-          fmt_it = peek_fmt_it2;
-        }
-      } break;
-
-      case '\n':
-        puts();
-        break;
-
-      default:
-        print(rune1);
-        break;
-    }
-  }
-
-break_main_loop:
-  ren.begin_color(ren.color_);
-
-  return *this;
-}
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::puts() { return puts_blanks(1); }
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::puts(char32_t rune) {
-  return print(rune).puts();
-}
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::puts(std::string_view str) {
-  return print(str).puts();
-}
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::puts_blanks(int count) {
-  pos.x = init_pos.x;
-  pos.y += ((rune_size.h + spacing.h) * count);
-
-  return *this;
-}
-
-Renderer::FontAtlasWrapper& Renderer::FontAtlasWrapper::puts_fmt(
-  std::string_view fmt,std::initializer_list<std::string_view> args
-) {
-  return print_fmt(fmt,args).puts();
-}
-
-Size2i Renderer::FontAtlasWrapper::calc_total_size(const Size2i& str_size) const {
-  return Size2i{
-    (str_size.w * rune_size.w) + ((str_size.w - 1) * spacing.w) + (bg_padding_.w << 1),
-    (str_size.h * rune_size.h) + ((str_size.h - 1) * spacing.h) + (bg_padding_.h << 1)
-  };
-}
-
-void Renderer::FontAtlasWrapper::set_bg_padding(const Size2i& padding) {
-  // Remove the previous padding (if any) and add the new padding.
-  init_pos.x = (init_pos.x - bg_padding_.w) + padding.w;
-  init_pos.y = (init_pos.y - bg_padding_.h) + padding.h;
-  pos.x = (pos.x - bg_padding_.w) + padding.w;
-  pos.y = (pos.y - bg_padding_.h) + padding.h;
-
-  bg_padding_ = padding;
-}
-
-const Size2i& Renderer::FontAtlasWrapper::bg_padding() const { return bg_padding_; }
 
 } // namespace cybel

@@ -17,7 +17,7 @@ class GpuContextKey final {
 private:
   friend class CybelEngine;
 
-  explicit constexpr GpuContextKey() noexcept = default;
+  constexpr GpuContextKey() noexcept = default;
 };
 
 } // namespace cybel

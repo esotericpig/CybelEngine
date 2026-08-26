@@ -16,9 +16,9 @@
 namespace cybel {
 
 struct Viewport final {
-  Size2i size{};
-  Size2i target_size{};
-  Size2i init_size{};
+  Size2f size{};
+  Size2f target_size{};
+  Size2f init_size{};
 
   Pos2f scale{1.0f,1.0f};
   float aspect_scale = 1.0f;

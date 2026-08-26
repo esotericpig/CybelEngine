@@ -29,7 +29,7 @@ void AssetMan::add_asset_dir(const std::filesystem::path& dir) {
   }
 
   // Already added? (Slow, but fine, as we want insertion order.)
-  if(std::ranges::find(asset_dirs_,abs_dir) != asset_dirs_.cend()) { return; }
+  if(std::ranges::find(asset_dirs_,abs_dir) != asset_dirs_.end()) { return; }
 
   asset_dirs_.push_back(abs_dir);
 }
@@ -80,7 +80,7 @@ void AssetMan::reload_gfx() {
 }
 
 void AssetMan::reload_cpu_gfx() {
-  constexpr auto cpu = CpuAssetTypes{};
+  constexpr CpuAssetTypes cpu{};
 
   if(!asset_loader_) {
     shrink_assets(cpu,asset_bags_);
@@ -97,8 +97,8 @@ void AssetMan::reload_cpu_gfx() {
 }
 
 void AssetMan::reload_gpu_gfx() {
-  constexpr auto gpu = GpuAssetTypes{};
-  constexpr auto ghost_gpu = GhostGpuAssetTypes{};
+  constexpr GpuAssetTypes gpu{};
+  constexpr GhostGpuAssetTypes ghost_gpu{};
 
   if(!asset_loader_) {
     shrink_assets(gpu,asset_bags_);
@@ -122,7 +122,7 @@ void AssetMan::reload_gpu_gfx() {
 }
 
 void AssetMan::reload_audio() {
-  constexpr auto audio = AudioAssetTypes{};
+  constexpr AudioAssetTypes audio{};
 
   if(!asset_loader_ || !is_audio_alive_) {
     shrink_assets(audio,asset_bags_);
@@ -146,7 +146,7 @@ void AssetMan::on_gpu_context_loss(GpuContextKey) {
 }
 
 void AssetMan::on_gpu_context_restore(GpuContextKey) {
-  missing_texture_ = Texture{AssetManKey{},missing_image_};
+  missing_texture_ = Texture{AssetManKey{},missing_image_,Texture::Config{}};
 
   reload_gpu_gfx();
 }
@@ -154,5 +154,7 @@ void AssetMan::on_gpu_context_restore(GpuContextKey) {
 void AssetMan::set_fail_on_audio_error(bool fail) { fail_on_audio_error_ = fail; }
 
 const std::vector<std::filesystem::path>& AssetMan::asset_dirs() const { return asset_dirs_; }
+
+FontAtlas& AssetMan::missing_font_atlas() { return *std::get<AssetPtr<FontAtlas>>(missing_gfx_assets_); }
 
 } // namespace cybel

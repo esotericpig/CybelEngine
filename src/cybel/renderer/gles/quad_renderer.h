@@ -13,11 +13,12 @@
 #if defined(CYBEL_RENDERER_GLES)
 
 #include "cybel/gfx/color.h"
-#include "cybel/gfx/texture.h"
 #include "cybel/math/pos.h"
+#include "cybel/math/size.h"
 #include "cybel/renderer/gles/program.h"
 #include "cybel/renderer/quad_command.h"
 #include "cybel/renderer/quad_commands.h"
+#include "cybel/renderer/renderer_consts.h"
 #include "cybel/wraps/opengl.h"
 
 #include <glm/common.hpp>
@@ -34,7 +35,7 @@ namespace cybel::gles {
 
 class QuadRenderer final {
 public:
-  explicit QuadRenderer();
+  QuadRenderer();
   ~QuadRenderer() noexcept;
 
   QuadRenderer(const QuadRenderer& other) = delete;
@@ -49,10 +50,11 @@ public:
 
   void bind();
 
-  void draw_quad(const glm::mat4& model_matrix,const Pos5f& bounds,const Color4f& color,
-                 const Pos4f& src_bounds = Texture::kFullSrcBounds,float tex_index = -1.0f);
-  void draw_texture(const glm::mat4& model_matrix,GLuint tex_handle,const Pos5f& bounds,const Color4f& color,
-                    const Pos4f& src_bounds);
+  void draw_quad(const glm::mat4& model_matrix,const Pos3f& pos,const Size2f& size,const Color4f& color,
+                 const Pos4f& uv_bounds = RendererConsts::kFullUvBounds,float tex_index = -1.0f);
+
+  void draw_texture(const glm::mat4& model_matrix,GLuint tex_handle,const Pos3f& pos,const Size2f& size,
+                    const Color4f& tint,const Pos4f& uv_bounds);
 
   GLuint gen_quad_commands(int count);
   void delete_quad_commands(GLuint id);
@@ -61,7 +63,7 @@ public:
 
   void flush_draws();
 
-  void set_view_projection_matrix(const glm::mat4& matrix);
+  void set_projection_matrix(const glm::mat4& matrix);
 
 private:
   struct Vertex final {
@@ -73,9 +75,8 @@ private:
     float tex_index{};
   };
 
-  static constexpr std::size_t kMaxQuadCount = 4'096;
-  static constexpr auto kMaxVertexCount = 4 * kMaxQuadCount;
-  static constexpr auto kMaxIndexCount = 6 * kMaxQuadCount;
+  static constexpr auto kMaxVertexCount = 4 * RendererConsts::kMaxBatchCount;
+  static constexpr auto kMaxIndexCount = 6 * RendererConsts::kMaxBatchCount;
   static constexpr float kVertexPosW = 1.0f;
 
   std::size_t max_tex_count_{};
@@ -89,6 +90,7 @@ private:
   GLuint ibo_ = 0; /// Index (Element) Buffer Object.
 
   std::vector<Vertex> vertex_batch_{};
+  std::size_t vertex_batch_count_ = 0;
   std::vector<GLuint> tex_handles_{};
   std::size_t tex_handle_count_ = 0;
 
@@ -104,11 +106,16 @@ private:
   void destroy() noexcept;
   void move_from(QuadRenderer&& other) noexcept;
 
-  void flush_draws_if_vertices_full();
+  void flush_draws_if_vertex_batch_full();
+  void push_vertex(const Vertex& vertex);
 
   /// @return the texture's index.
   float fetch_or_add_texture(GLuint tex_handle);
 };
+
+inline void QuadRenderer::push_vertex(const Vertex& vertex) {
+  vertex_batch_[vertex_batch_count_++] = vertex;
+}
 
 } // namespace cybel::gles
 #endif // CYBEL_RENDERER_GLES

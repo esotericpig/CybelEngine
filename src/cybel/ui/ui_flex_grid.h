@@ -85,9 +85,10 @@ public:
 
   using UiNode::resize;
 
-  explicit UiFlexGrid() noexcept = default;
+  UiFlexGrid() noexcept = default;
   explicit UiFlexGrid(const GridStyles& grid_styles,const DefaultCellStyles& default_cell_styles) noexcept;
 
+  // TODO: Add a template for convenience? add<UiQuad>(...,styles);
   void add(std::shared_ptr<UiNode> node,const CellStyles& styles);
 
   void resize(const Pos3i& pos,const Size2i& size) override;

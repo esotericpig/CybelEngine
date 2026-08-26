@@ -19,16 +19,15 @@
 
 #include <algorithm>
 #include <cassert>
-#include <iterator>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 namespace cybel::gles {
 
-QuadRenderer::QuadRenderer() {
-  vertex_batch_.reserve(kMaxVertexCount);
-
+QuadRenderer::QuadRenderer()
+  : vertex_batch_(kMaxVertexCount) {
   reinit();
 }
 
@@ -38,6 +37,7 @@ void QuadRenderer::reinit() {
 
   max_tex_count_ = static_cast<std::size_t>(std::max(GlCommon::fetch_int(GL_MAX_TEXTURE_IMAGE_UNITS),8));
 
+  vertex_batch_count_ = 0;
   tex_handles_.resize(max_tex_count_);
   tex_handle_count_ = 0;
   quad_commands_.clear();
@@ -58,6 +58,7 @@ void QuadRenderer::reinit() {
 }
 
 void QuadRenderer::reinit_prog() {
+  // reinit() should fall back to >= 1.
   assert(max_tex_count_ >= 1);
 
   constexpr std::string_view vert_src = R"(
@@ -150,7 +151,7 @@ void QuadRenderer::reinit_vbo() {
   glGenBuffers(1,&vbo_);
   glBindBuffer(GL_ARRAY_BUFFER,vbo_);
 
-  // Using DYNAMIC since the data will be "modified repeatedly and used many times."
+  // Using DYNAMIC since the vertices will be "modified repeatedly and used many times."
   // - https://registry.khronos.org/OpenGL-Refpages/es3.0/html/glBufferData.xhtml
   glBufferData(GL_ARRAY_BUFFER,kMaxVertexCount * sizeof(Vertex),nullptr,GL_DYNAMIC_DRAW);
 
@@ -166,7 +167,7 @@ void QuadRenderer::reinit_ibo() {
   glGenBuffers(1,&ibo_);
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ibo_);
 
-  std::vector<GLuint> index_batch(kMaxIndexCount);
+  const auto index_batch = std::make_unique_for_overwrite<GLuint[]>(kMaxIndexCount);
 
   for(GLuint i = 0,offset = 0; i < kMaxIndexCount; offset += 4) {
     // Top-right triangle.
@@ -182,8 +183,7 @@ void QuadRenderer::reinit_ibo() {
 
   // Using STATIC since the indices will be "modified once and used many times."
   // - https://registry.khronos.org/OpenGL-Refpages/es3.0/html/glBufferData.xhtml
-  glBufferData(GL_ELEMENT_ARRAY_BUFFER,static_cast<GLsizeiptr>(index_batch.size() * sizeof(GLuint)),
-               index_batch.data(),GL_STATIC_DRAW);
+  glBufferData(GL_ELEMENT_ARRAY_BUFFER,kMaxIndexCount * sizeof(GLuint),index_batch.get(),GL_STATIC_DRAW);
 
   const auto error = glGetError();
 
@@ -267,6 +267,7 @@ void QuadRenderer::move_from(QuadRenderer&& other) noexcept {
   ibo_ = std::exchange(other.ibo_,0);
 
   vertex_batch_ = std::move(other.vertex_batch_);
+  vertex_batch_count_ = std::exchange(other.vertex_batch_count_,0);
   tex_handles_ = std::move(other.tex_handles_);
   tex_handle_count_ = std::exchange(other.tex_handle_count_,0);
 
@@ -286,60 +287,63 @@ void QuadRenderer::on_gpu_context_restore() {
 }
 
 void QuadRenderer::on_gpu_gfx_reload() {
+  vertex_batch_count_ = 0;
   tex_handle_count_ = 0;
 }
 
 void QuadRenderer::bind() {
   prog_->bind();
-  set_view_projection_matrix(GlesUtil::kIdentityMatrix);
+  set_projection_matrix(GlesUtil::kIdentityMatrix);
 
-  std::vector<GLint> uni_textures(max_tex_count_);
+  const auto uni_textures = std::make_unique_for_overwrite<GLint[]>(max_tex_count_);
 
-  for(std::size_t i = 0; i < uni_textures.size(); ++i) {
+  for(std::size_t i = 0; i < max_tex_count_; ++i) {
     uni_textures[i] = static_cast<GLint>(i); // GL_TEXTURE0, etc.
   }
 
-  glUniform1iv(uni_textures_loc_,static_cast<GLsizei>(uni_textures.size()),uni_textures.data());
+  glUniform1iv(uni_textures_loc_,static_cast<GLsizei>(max_tex_count_),uni_textures.get());
 
   glBindVertexArray(vao_);
   glBindBuffer(GL_ARRAY_BUFFER,vbo_);
 }
 
-void QuadRenderer::draw_texture(const glm::mat4& model_matrix,GLuint tex_handle,const Pos5f& bounds,
-                                const Color4f& color,const Pos4f& src_bounds) {
-  draw_quad(model_matrix,bounds,color,src_bounds,fetch_or_add_texture(tex_handle));
-}
-
-void QuadRenderer::draw_quad(const glm::mat4& model_matrix,const Pos5f& bounds,const Color4f& color,
-                             const Pos4f& src_bounds,float tex_index) {
-  flush_draws_if_vertices_full();
+void QuadRenderer::draw_quad(const glm::mat4& model_matrix,const Pos3f& pos,const Size2f& size,
+                             const Color4f& color,const Pos4f& uv_bounds,float tex_index) {
+  flush_draws_if_vertex_batch_full();
 
   const glm::vec4 vert_color{color.r,color.g,color.b,color.a};
+  const auto pos_x2 = pos.x + size.w;
+  const auto pos_y2 = pos.y + size.h;
 
-  vertex_batch_.push_back(Vertex{
+  push_vertex(Vertex{
     .color = vert_color,
-    .pos = model_matrix * glm::vec4{bounds.x1,bounds.y1,bounds.z,kVertexPosW},
-    .tex_coord = {src_bounds.x1,src_bounds.y1},
+    .pos = model_matrix * glm::vec4{pos.x,pos.y,pos.z,kVertexPosW},
+    .tex_coord = {uv_bounds.x1,uv_bounds.y1},
     .tex_index = tex_index,
   });
-  vertex_batch_.push_back(Vertex{
+  push_vertex(Vertex{
     .color = vert_color,
-    .pos = model_matrix * glm::vec4{bounds.x2,bounds.y1,bounds.z,kVertexPosW},
-    .tex_coord = {src_bounds.x2,src_bounds.y1},
+    .pos = model_matrix * glm::vec4{pos_x2,pos.y,pos.z,kVertexPosW},
+    .tex_coord = {uv_bounds.x2,uv_bounds.y1},
     .tex_index = tex_index,
   });
-  vertex_batch_.push_back(Vertex{
+  push_vertex(Vertex{
     .color = vert_color,
-    .pos = model_matrix * glm::vec4{bounds.x2,bounds.y2,bounds.z,kVertexPosW},
-    .tex_coord = {src_bounds.x2,src_bounds.y2},
+    .pos = model_matrix * glm::vec4{pos_x2,pos_y2,pos.z,kVertexPosW},
+    .tex_coord = {uv_bounds.x2,uv_bounds.y2},
     .tex_index = tex_index,
   });
-  vertex_batch_.push_back(Vertex{
+  push_vertex(Vertex{
     .color = vert_color,
-    .pos = model_matrix * glm::vec4{bounds.x1,bounds.y2,bounds.z,kVertexPosW},
-    .tex_coord = {src_bounds.x1,src_bounds.y2},
+    .pos = model_matrix * glm::vec4{pos.x,pos_y2,pos.z,kVertexPosW},
+    .tex_coord = {uv_bounds.x1,uv_bounds.y2},
     .tex_index = tex_index,
   });
+}
+
+void QuadRenderer::draw_texture(const glm::mat4& model_matrix,GLuint tex_handle,const Pos3f& pos,
+                                const Size2f& size,const Color4f& tint,const Pos4f& uv_bounds) {
+  draw_quad(model_matrix,pos,size,tint,uv_bounds,fetch_or_add_texture(tex_handle));
 }
 
 GLuint QuadRenderer::gen_quad_commands(int count) {
@@ -354,51 +358,50 @@ void QuadRenderer::compile_quad_command(GLuint id,int index,const QuadCommand& q
   quad_commands_.compile_quad_command(id,index,quad);
 }
 
-void QuadRenderer::draw_quad_command(const glm::mat4& model_matrix,GLuint id,int index,
-                                     const Color4f& color) {
-  flush_draws_if_vertices_full();
+void QuadRenderer::draw_quad_command(const glm::mat4& model_matrix,GLuint id,int index,const Color4f& color) {
+  flush_draws_if_vertex_batch_full();
 
   const auto* quad = quad_commands_.quad_command(id,index);
   if(!quad) { return; }
 
-  assert(std::size(quad->vertices) >= 4);
-  assert(std::size(quad->tex_coords) >= 4);
-
   const glm::vec4 vert_color{color.r,color.g,color.b,color.a};
-  const float vert_tex_index = fetch_or_add_texture(quad->tex_handle);
+  const auto tex_index = fetch_or_add_texture(quad->tex_handle);
+
+  static_assert(std::extent_v<decltype(quad->vertices)> >= 4);
+  static_assert(std::extent_v<decltype(quad->tex_coords)> >= 4);
 
   for(std::size_t i = 0; i < 4; ++i) {
-    const auto& vert_pos = quad->vertices[i];
-    const auto& vert_tex_coord = quad->tex_coords[i];
+    const auto& pos = quad->vertices[i];
+    const auto& tex_coord = quad->tex_coords[i];
 
-    vertex_batch_.push_back(Vertex{
+    push_vertex(Vertex{
       .color = vert_color,
-      .pos = model_matrix * glm::vec4{vert_pos.x,vert_pos.y,vert_pos.z,kVertexPosW},
-      .tex_coord = {vert_tex_coord.x,vert_tex_coord.y},
-      .tex_index = vert_tex_index,
+      .pos = model_matrix * glm::vec4{pos.x,pos.y,pos.z,kVertexPosW},
+      .tex_coord = {tex_coord.x,tex_coord.y},
+      .tex_index = tex_index,
     });
   }
 }
 
-void QuadRenderer::flush_draws_if_vertices_full() {
-  if(vertex_batch_.size() >= kMaxVertexCount) {
+void QuadRenderer::flush_draws_if_vertex_batch_full() {
+  if(vertex_batch_count_ >= kMaxVertexCount) {
     flush_draws();
   }
 }
 
 void QuadRenderer::flush_draws() {
-  if(vertex_batch_.empty()) { return; }
+  if(vertex_batch_count_ == 0) { return; }
 
   CYBEL_METRICS_COUNT("Flush Draw",1);
 
-  glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(vertex_batch_.size() * sizeof(Vertex)),
+  glBufferSubData(GL_ARRAY_BUFFER,0,static_cast<GLsizeiptr>(vertex_batch_count_ * sizeof(Vertex)),
                   vertex_batch_.data());
-  glDrawElements(GL_TRIANGLES,static_cast<GLsizei>(vertex_batch_.size() / 4 * 6),GL_UNSIGNED_INT,nullptr);
+  glDrawElements(GL_TRIANGLES,static_cast<GLsizei>(vertex_batch_count_ / 4 * 6),GL_UNSIGNED_INT,nullptr);
 
-  vertex_batch_.clear();
+  vertex_batch_count_ = 0;
 }
 
-void QuadRenderer::set_view_projection_matrix(const glm::mat4& matrix) {
+void QuadRenderer::set_projection_matrix(const glm::mat4& matrix) {
   glUniformMatrix4fv(uni_matrix_loc_,1,GL_FALSE,value_ptr(matrix));
 }
 

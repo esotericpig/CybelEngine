@@ -10,7 +10,6 @@
 #if defined(CYBEL_RENDERER_GLES)
 
 #include "cybel/core/cybel_error.h"
-#include "cybel/gfx/texture.h"
 #include "cybel/renderer/gl_common.h"
 #include "cybel/renderer/viewport.h"
 
@@ -25,8 +24,10 @@
 
 namespace cybel::gles {
 
-Renderer::Renderer(const Size2i& size,const Size2i& target_size,const Color4f& clear_color)
-  : cybel::Renderer{size,target_size,clear_color} {
+Renderer::Renderer(AssetMan& assets,const Size2i& size,const Size2i& target_size,const Color4f& clear_color)
+  : cybel::Renderer{assets,size,target_size,clear_color} {
+  model_matrix_stack_.reserve(4);
+
   reinit();
 }
 
@@ -35,7 +36,7 @@ void Renderer::reinit() {
   GLenum error = GL_NO_ERROR;
 
   quad_renderer_.bind();
-  Renderer::resize(view().size); // Init matrices.
+  sync_size(); // Init matrices.
 
   glDepthRangef(0.0f,1.0f);
   glClearDepthf(1.0f);
@@ -67,57 +68,34 @@ void Renderer::on_gpu_gfx_reload(GpuContextKey key) {
 void Renderer::resize(const Size2i& size) {
   cybel::Renderer::resize(size);
 
-  const auto w = static_cast<float>(view().size.w);
-  const auto h = static_cast<float>(std::max(view().size.h,1));
+  const auto w = view().size.w;
+  const auto h = std::max(view().size.h,1.0f);
 
-  ortho_projection_matrix_ = glm::ortho(0.0f,w,h,0.0f,-5.0f,5.0f);
-  perspective_projection_matrix_ = glm::perspective(glm::radians(45.0f),w / h,0.01f,5.0f);
+  ortho_matrix_ = glm::ortho(0.0f,w,h,0.0f,-5.0f,5.0f);
+  perspective_matrix_ = glm::perspective(glm::radians(45.0f),w / h,0.01f,5.0f);
 }
 
 cybel::Renderer& Renderer::begin_2d_scene() {
-  if(projection_matrix_ != ortho_projection_matrix_) {
-    flush_draws();
-
-    projection_matrix_ = ortho_projection_matrix_;
-    quad_renderer_.set_view_projection_matrix(projection_matrix_);
-  }
-
+  set_projection_matrix(ortho_matrix_);
   model_matrix_ = GlesUtil::kIdentityMatrix;
 
   return *this;
 }
 
 cybel::Renderer& Renderer::begin_3d_scene() {
-  if(projection_matrix_ != perspective_projection_matrix_) {
-    flush_draws();
-
-    projection_matrix_ = perspective_projection_matrix_;
-    quad_renderer_.set_view_projection_matrix(projection_matrix_);
-  }
-
+  set_projection_matrix(perspective_matrix_);
   model_matrix_ = GlesUtil::kIdentityMatrix;
 
   return *this;
 }
 
-cybel::Renderer& Renderer::draw_quad(const Pos5f& bounds) {
-  if(tex_handle_ == 0) {
-    quad_renderer_.draw_quad(model_matrix_,bounds,color_);
-  } else {
-    quad_renderer_.draw_texture(model_matrix_,tex_handle_,bounds,color_,Texture::kFullSrcBounds);
-  }
-
-  return *this;
+void Renderer::draw_quad_raw(const Pos3f& pos,const Size2f& size,const Color4f& color) {
+  quad_renderer_.draw_quad(model_matrix_,pos,size,color);
 }
 
-cybel::Renderer& Renderer::draw_quad(const Pos4f& src,const Pos5f& bounds) {
-  if(tex_handle_ == 0) {
-    quad_renderer_.draw_quad(model_matrix_,bounds,color_);
-  } else {
-    quad_renderer_.draw_texture(model_matrix_,tex_handle_,bounds,color_,src);
-  }
-
-  return *this;
+void Renderer::draw_texture_raw(GLuint handle,const Pos3f& pos,const Size2f& size,const Color4f& tint,
+                                const Pos4f& uv_bounds) {
+  quad_renderer_.draw_texture(model_matrix_,handle,pos,size,tint,uv_bounds);
 }
 
 void Renderer::translate_model_matrix(const Pos3f& pos) {
@@ -129,14 +107,14 @@ void Renderer::rotate_model_matrix(float angle_degrees,const Pos3f& axis) {
 }
 
 void Renderer::push_model_matrix() {
-  model_matrices_.push(model_matrix_);
+  model_matrix_stack_.push_back(model_matrix_);
 }
 
 void Renderer::pop_model_matrix() {
-  if(model_matrices_.empty()) { return; }
+  if(model_matrix_stack_.empty()) { return; }
 
-  model_matrix_ = model_matrices_.top();
-  model_matrices_.pop();
+  model_matrix_ = model_matrix_stack_.back();
+  model_matrix_stack_.pop_back();
 
   update_model_matrix();
 }
@@ -154,11 +132,20 @@ void Renderer::compile_quad_command(GLuint id,int index,const QuadCommand& quad)
 }
 
 void Renderer::draw_quad_command(GLuint id,int index) {
-  quad_renderer_.draw_quad_command(model_matrix_,id,index,color_);
+  quad_renderer_.draw_quad_command(model_matrix_,id,index,color());
 }
 
 void Renderer::flush_draws() {
   quad_renderer_.flush_draws();
+}
+
+void Renderer::set_projection_matrix(const glm::mat4& matrix) {
+  if(matrix == projection_matrix_) { return; }
+
+  flush_draws();
+
+  projection_matrix_ = matrix;
+  quad_renderer_.set_projection_matrix(projection_matrix_);
 }
 
 } // namespace cybel::gles

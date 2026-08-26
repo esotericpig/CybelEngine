@@ -20,7 +20,7 @@ namespace cybel {
 
 class UiNode {
 public:
-  explicit UiNode() = default;
+  UiNode() = default;
   virtual ~UiNode() noexcept = default;
 
   virtual void resize(const Pos3i& pos,const Size2i& size);

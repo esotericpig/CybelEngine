@@ -29,7 +29,7 @@ float MetricMan::calc_exp_mov_avg(float em_avg,float new_value) {
 }
 
 Duration MetricMan::calc_exp_mov_avg(const Duration& em_avg,const Duration& new_value) {
-  if(em_avg <= Duration::kZero) [[unlikely]] { return new_value; }
+  if(em_avg <= DurationConsts::kZero) [[unlikely]] { return new_value; }
 
   return (em_avg * (1.0 - kEmAvgSmoothingFactor)) + (new_value * kEmAvgSmoothingFactor);
 }

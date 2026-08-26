@@ -27,7 +27,7 @@ using octet_t = unsigned char;
 /// - https://www.unicode.org/Public/latest/ucd/PropList.txt
 namespace RuneUtil {
   inline constexpr char32_t kInvalidRune = U'�'; /// \uFFFD.
-  inline const auto* kInvalidPackedRune = "�"; /// \xEF\xBF\xBD.
+  inline constexpr const auto* kInvalidPackedRune = "�"; /// \xEF\xBF\xBD.
 
   inline constexpr octet_t kMaxAsciiOctet = 0x7F; /// 0b0111'1111.
   inline constexpr octet_t kMinTailOctet = 0x80; /// 0b1000'0000.

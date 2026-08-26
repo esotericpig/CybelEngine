@@ -13,6 +13,7 @@
 #include "cybel/assets/asset_man_key.h"
 #include "cybel/gfx/texture.h"
 #include "cybel/math/pos.h"
+#include "cybel/math/rect.h"
 #include "cybel/math/size.h"
 #include "cybel/wraps/opengl.h"
 
@@ -39,26 +40,26 @@ public:
 
   SpriteAtlas(SpriteAtlas&& other) noexcept = default;
   /// Prevents object slicing.
-  template <std::derived_from<SpriteAtlas> T>
-  SpriteAtlas(T&& other) noexcept = delete;
+  SpriteAtlas(std::derived_from<SpriteAtlas> auto&& other) noexcept = delete;
   SpriteAtlas& operator=(SpriteAtlas&& other) noexcept = default;
   /// Prevents object slicing.
-  template <std::derived_from<SpriteAtlas> T>
-  SpriteAtlas& operator=(T&& other) noexcept = delete;
+  SpriteAtlas& operator=(std::derived_from<SpriteAtlas> auto&& other) noexcept = delete;
 
-  const Size2i& cell_size() const;
+  const Size2f& cell_size() const;
   const Size2i& grid_size() const;
   std::size_t cell_count() const;
 
-  const Pos4f* src(std::size_t index) const;
-  const Pos4f* src(const Pos2i& cell) const;
-  GLuint handle() const;
+  const Size2f& tex_size() const;
+  Rect4f src_rect(const Pos2i& cell) const;
+  Rect4f src_rect(std::size_t index) const;
+  GLuint tex_handle() const;
 
 protected:
-  GLuint handle_ = 0;
-  Size2i cell_size_{};
+  GLuint tex_handle_ = 0;
+  Size2f tex_size_{};
+  Size2f cell_size_{};
   Size2i grid_size_{};
-  std::vector<Pos4f> index_to_src_{};
+  std::vector<Pos2f> index_to_src_pos_{};
 };
 
 } // namespace cybel

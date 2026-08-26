@@ -56,7 +56,8 @@ public:
   Image(Image&& other) noexcept;
   Image& operator=(Image&& other) noexcept;
 
-  Image dup() const;
+  Image dup(bool make_editable = true) const;
+  Image& make_power_of_2();
 
   Image& make_weird();
   Image& colorize(const Color4f& to_color);
@@ -67,12 +68,14 @@ public:
   std::uint8_t bytes_per_pixel() const;
   bool is_red_first() const;
 
+  const Size2i& full_size() const;
   [[nodiscard]] PixelsGuard lock_pixels() const;
   SDL_Surface* handle() const;
 
 private:
   std::string id_{};
   SDL_Surface* handle_ = nullptr;
+  Size2i full_size_{};
   Size2i size_{};
   mutable bool is_locked_ = false;
 

@@ -29,8 +29,8 @@ Image GpuGfxLoader::load_image(const Image& other) {
   return other.dup();
 }
 
-Texture& GpuGfxLoader::load_texture(const Image& image) {
-  return asset_man_.load_ghost_gfx_asset<Texture>(AssetLoaderKey{},image);
+Texture& GpuGfxLoader::load_texture(const Image& image,const Texture::Config& config) {
+  return asset_man_.load_ghost_gfx_asset<Texture>(AssetLoaderKey{},image,config);
 }
 
 Texture& GpuGfxLoader::load_texture(const Color4f& color) {

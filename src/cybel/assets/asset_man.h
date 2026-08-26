@@ -109,21 +109,15 @@ public:
 
   const std::vector<std::filesystem::path>& asset_dirs() const;
 
-  template <AssetIdLike Id>
-  Image& image(Id id);
-  template <AssetIdLike Id>
-  Texture& texture(Id id);
-  template <AssetIdLike Id>
-  Sprite& sprite(Id id);
-  template <AssetIdLike Id>
-  SpriteAtlas& sprite_atlas(Id id);
-  template <AssetIdLike Id>
-  FontAtlas& font_atlas(Id id);
+  Image& image(AssetIdLike auto id);
+  Texture& texture(AssetIdLike auto id);
+  Sprite& sprite(AssetIdLike auto id);
+  SpriteAtlas& sprite_atlas(AssetIdLike auto id);
+  FontAtlas& font_atlas(AssetIdLike auto id);
+  FontAtlas& missing_font_atlas();
 
-  template <AssetIdLike Id>
-  Music* music(Id id);
-  template <AssetIdLike Id>
-  Sound* sound(Id id);
+  Music* music(AssetIdLike auto id);
+  Sound* sound(AssetIdLike auto id);
 
 private:
   template <typename T>
@@ -197,16 +191,22 @@ private:
     AssetBag<Texture>{"Ghost Texture",64,true},
   };
 
-  Image missing_image_{Size2i{64,64},Color4f::kMagenta};
-  Texture missing_texture_{AssetManKey{},missing_image_};
+  Image missing_image_{Size2i{64,64},ColorConsts::kMagenta};
+  Texture missing_texture_{AssetManKey{},missing_image_,Texture::Config{}};
   std::tuple<
     AssetPtr<Sprite>,
     AssetPtr<SpriteAtlas>,
     AssetPtr<FontAtlas>
   > missing_gfx_assets_{
     make_asset_ptr<Sprite>(missing_texture_,Sprite::Config{}),
-    make_asset_ptr<SpriteAtlas>(missing_texture_,SpriteAtlas::Config{}),
-    make_asset_ptr<FontAtlas>(missing_texture_,FontAtlas::Config{}),
+    make_asset_ptr<SpriteAtlas>(missing_texture_,SpriteAtlas::Config{
+      .cell_size = missing_texture_.size().to_size2<int>(),
+      .grid_size = Size2i{1,1},
+    }),
+    make_asset_ptr<FontAtlas>(missing_texture_,FontAtlas::Config{}
+      .cell_size(missing_texture_.size().to_size2<int>())
+      .grid_size(Size2i{1,1})
+    ),
   };
 
   OnAssetsReload on_gpu_gfx_reload_{};

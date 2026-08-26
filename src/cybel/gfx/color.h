@@ -11,6 +11,7 @@
 #include "cybel/global.h"
 
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 
@@ -19,32 +20,17 @@ namespace cybel {
 /// Color of floats in range [0.0,1.0].
 class Color4f final {
 public:
-  static const Color4f kNone;
-  static const Color4f kBlack;
-  static const Color4f kBlue;
-  static const Color4f kBrown;
-  static const Color4f kCopper;
-  static const Color4f kCyan;
-  static const Color4f kGreen;
-  static const Color4f kHotPink;
-  static const Color4f kMagenta;
-  static const Color4f kPink;
-  static const Color4f kPurple;
-  static const Color4f kRed;
-  static const Color4f kWhite;
-  static const Color4f kYellow;
-
   float r = 0.0f;
   float g = 0.0f;
   float b = 0.0f;
   float a = 1.0f;
 
   static constexpr Color4f hex(std::uint32_t rgb,std::uint8_t a = 255) noexcept;
-  static Color4f hex(std::string_view str,const Color4f& fallback = kWhite) noexcept;
+  static Color4f hex(std::string_view str,const Color4f& fallback) noexcept;
   static constexpr Color4f bytes(std::uint8_t rgb,std::uint8_t a = 255) noexcept;
   static constexpr Color4f bytes(std::uint8_t r,std::uint8_t g,std::uint8_t b,std::uint8_t a = 255) noexcept;
 
-  explicit constexpr Color4f() noexcept = default;
+  constexpr Color4f() noexcept = default;
   explicit constexpr Color4f(float rgb,float a = 1.0f) noexcept;
   explicit constexpr Color4f(float r,float g,float b,float a = 1.0f) noexcept;
 
@@ -177,20 +163,25 @@ constexpr Color4f Color4f::with_byte_a(std::uint8_t a) const {
   return Color4f{r,g,b,static_cast<float>(a) / 255.0f};
 }
 
-constexpr Color4f Color4f::kNone{0.0f,0.0f};
-constexpr Color4f Color4f::kBlack = hex(0x000000);
-constexpr Color4f Color4f::kBlue = hex(0x0000ff);
-constexpr Color4f Color4f::kBrown = hex(0x964b00);
-constexpr Color4f Color4f::kCopper = hex(0xb87333);
-constexpr Color4f Color4f::kCyan = hex(0x00ffff);
-constexpr Color4f Color4f::kGreen = hex(0x00ff00);
-constexpr Color4f Color4f::kHotPink = hex(0xff69b4);
-constexpr Color4f Color4f::kMagenta = hex(0xff00ff);
-constexpr Color4f Color4f::kPink = hex(0xffc0cb);
-constexpr Color4f Color4f::kPurple = hex(0xff00ff);
-constexpr Color4f Color4f::kRed = hex(0xff0000);
-constexpr Color4f Color4f::kWhite = hex(0xffffff);
-constexpr Color4f Color4f::kYellow = hex(0xffff00);
+namespace ColorConsts {
+  // NOTE: If add another color, also update Renderer.font_colors_.
+
+  // 0 alpha is useful for quickly deciding whether to draw a primitive (quad) or not.
+  inline constexpr Color4f kUnset{std::numeric_limits<float>::lowest(),0.0f};
+  inline constexpr auto kBlack = Color4f::hex(0x000000);
+  inline constexpr auto kBlue = Color4f::hex(0x0000ff);
+  inline constexpr auto kBrown = Color4f::hex(0x964b00);
+  inline constexpr auto kCopper = Color4f::hex(0xb87333);
+  inline constexpr auto kCyan = Color4f::hex(0x00ffff);
+  inline constexpr auto kGreen = Color4f::hex(0x00ff00);
+  inline constexpr auto kHotPink = Color4f::hex(0xff69b4);
+  inline constexpr auto kMagenta = Color4f::hex(0xff00ff);
+  inline constexpr auto kPink = Color4f::hex(0xffc0cb);
+  inline constexpr auto kPurple = Color4f::hex(0xff00ff);
+  inline constexpr auto kRed = Color4f::hex(0xff0000);
+  inline constexpr auto kWhite = Color4f::hex(0xffffff);
+  inline constexpr auto kYellow = Color4f::hex(0xffff00);
+}
 
 } // namespace cybel
 #endif

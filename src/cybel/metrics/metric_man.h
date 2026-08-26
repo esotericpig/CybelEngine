@@ -26,7 +26,7 @@
   #define CYBEL_CONCAT(a,b) CYBEL_CONCAT_IMP(a,b)
 
   #define CYBEL_METRICS_PROFILE_SCOPE(name) \
-    [[maybe_unused]] const auto CYBEL_CONCAT(cybel_scope_profiler_,__LINE__) = []() { \
+    [[maybe_unused]] const auto CYBEL_CONCAT(cybel_scope_profiler_,__LINE__) = [] { \
       static const auto cybel_scope_profiler_id = cybel::MetricMan::it().register_profiler(name); \
       return cybel::MetricMan::it().profile_scope(cybel_scope_profiler_id); \
     }()

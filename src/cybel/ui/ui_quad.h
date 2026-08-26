@@ -21,7 +21,7 @@ class UiQuad : public UiBoxNode {
 public:
   Color4f color{};
 
-  explicit UiQuad() noexcept = default;
+  UiQuad() noexcept = default;
   explicit UiQuad(const Color4f& color) noexcept;
 
   void draw(Renderer& ren) override;

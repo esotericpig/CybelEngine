@@ -10,10 +10,10 @@
 namespace cybel {
 
 UiQuad::UiQuad(const Color4f& color) noexcept
-  : color(color) {}
+  : color{color} {}
 
-void UiQuad::draw(Renderer& ren) {
-  ren.wrap_color(color,[&] { ren.draw_quad(pos_,size_); });
+void UiQuad::draw([[maybe_unused]] Renderer& ren) {
+  // TODO: Implement UiQuad.
 }
 
 } // namespace cybel

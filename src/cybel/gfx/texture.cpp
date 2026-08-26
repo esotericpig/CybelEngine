@@ -9,6 +9,7 @@
 
 #include "cybel/core/cybel_error.h"
 #include "cybel/renderer/gl_common.h"
+#include "cybel/wraps/sdl.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -20,21 +21,56 @@
 
 namespace cybel {
 
-Texture::Texture(AssetManKey,const Image& image)
-  : size_{image.size()} {
+Rect4f Texture::calc_src_rect(const Size2i& tex_size,const Pos2i& offset,const Size2i& size,int padding) {
+  const int p2 = padding * 2;
+
+  return Rect4f{
+    .pos = Pos2f{
+      .x = static_cast<float>(offset.x + padding),
+      .y = static_cast<float>(offset.y + padding),
+    },
+    .size = Size2f{
+      .w = calc_src_size_dim(tex_size.w,offset.x,size.w,p2),
+      .h = calc_src_size_dim(tex_size.h,offset.y,size.h,p2),
+    },
+  };
+}
+
+float Texture::calc_src_size_dim(int tex_dim,int offset,int dim,int padding2) {
+  if(dim == 0) {
+    dim = tex_dim - offset;
+  } else if(dim < 0) {
+    dim = tex_dim - offset + dim; // Subtract by `dim`.
+  }
+  // Else if dim > 0, use dim as-is (no -offset).
+
+  return static_cast<float>(std::max(dim - padding2,1));
+}
+
+Texture::Texture(AssetManKey,const Image& image,const Config& config) {
+  const Size2i full_size{std::max(image.full_size().w,0),std::max(image.full_size().h,0)};
+  const Size2i src_size{std::max(image.size().w,0),std::max(image.size().h,0)};
+
+  // Must be 1+ to prevent divides by 0.
+  tex_size_.set(static_cast<float>(std::max(full_size.w,1)),static_cast<float>(std::max(full_size.h,1)));
+  src_rect_ = calc_src_rect(src_size,config.offset,config.size,config.padding);
+
   GlCommon::clear_errors();
   GLenum error = GL_NO_ERROR;
 
   const auto bypp = image.bytes_per_pixel();
+  GLint image_align = 4; // Valid values: 1, 2, 4 (default), 8.
   GLenum image_fmt = GL_RGBA;
   constexpr GLenum image_type = GL_UNSIGNED_BYTE;
 
   switch(bypp) {
     case 4:
+      image_align = 4;
       image_fmt = image.is_red_first() ? GL_RGBA : GL_BGRA;
       break;
 
     case 3:
+      image_align = 1;
       image_fmt = image.is_red_first() ? GL_RGB : GL_BGR;
       break;
 
@@ -45,30 +81,40 @@ Texture::Texture(AssetManKey,const Image& image)
   glGenTextures(1,&handle_);
   glBindTexture(GL_TEXTURE_2D,handle_);
 
-  // I didn't have any problems without this, but could be needed.
-  // - https://www.khronos.org/opengl/wiki/Common_Mistakes#Texture_upload_and_pixel_reads
-  if(bypp <= 3) {
-    glPixelStorei(GL_UNPACK_ALIGNMENT,1);
-  } else {
-    glPixelStorei(GL_UNPACK_ALIGNMENT,4); // Should be the default.
-  }
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
 
-  if(GLEW_VERSION_3_0) {
-    // See: https://www.khronos.org/opengl/wiki/Common_Mistakes#Creating_a_complete_texture
+  if(config.mipmaps) {
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+
+    if(!GLEW_VERSION_3_0) { // Legacy OpenGL v2.1.
+      glTexParameteri(GL_TEXTURE_2D,GL_GENERATE_MIPMAP,GL_TRUE);
+    }
+  } else {
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+
+    // - https://wikis.khronos.org/opengl/Common_Mistakes#Creating_a_complete_texture
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_BASE_LEVEL,0);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,0);
   }
 
-  // See: https://open.gl/textures
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
-
   {
-    const auto pixels_guard = image.lock_pixels();
+    const auto pg = image.lock_pixels();
 
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,size_.w,size_.h,0,image_fmt,image_type,pixels_guard.pixels());
+    // I didn't have any problems without this, but could be needed.
+    // - https://wikis.khronos.org/opengl/Common_Mistakes#Texture_upload_and_pixel_reads
+    glPixelStorei(GL_UNPACK_ALIGNMENT,image_align);
+
+    // - https://wikis.khronos.org/opengl/Common_Mistakes#Image_precision
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,full_size.w,full_size.h,0,image_fmt,image_type,pg.pixels());
+
+    glPixelStorei(GL_UNPACK_ALIGNMENT,4); // Reset to default.
+  }
+
+  if(config.mipmaps && GLEW_VERSION_3_0) {
+    glGenerateMipmap(GL_TEXTURE_2D);
   }
 
   glBindTexture(GL_TEXTURE_2D,0); // Unbind texture.
@@ -86,41 +132,39 @@ Texture::Texture(AssetManKey,const Image& image)
 Texture::Texture(AssetManKey key,const Color4f& color)
   : Texture{key,Size2i{2,2},color} {}
 
-Texture::Texture(AssetManKey,const Size2i& size,const Color4f& color)
-  : size_{std::max(size.w,1),std::max(size.h,1)} {
+Texture::Texture(AssetManKey,Size2i size,const Color4f& color) {
+  size.set(std::max(size.w,1),std::max(size.h,1));
+
+  tex_size_.set(static_cast<float>(size.w),static_cast<float>(size.h));
+  src_rect_.size = tex_size_;
+
   GlCommon::clear_errors();
   GLenum error = GL_NO_ERROR;
 
-  const auto r = color.byte_r();
-  const auto g = color.byte_g();
-  const auto b = color.byte_b();
-  const auto a = color.byte_a();
-
   constexpr std::uint8_t bypp = 4;
-  const auto pixel_count = static_cast<std::size_t>(size_.area()) * bypp;
-  const auto pixels = std::make_unique<GLubyte[]>(pixel_count);
+  const auto pixel_count = static_cast<std::size_t>(size.area()) * bypp;
+  const auto pixels = std::make_unique_for_overwrite<SDL_Color[]>(pixel_count);
+  const SDL_Color sdl_color{
+    .r = color.byte_r(),
+    .g = color.byte_g(),
+    .b = color.byte_b(),
+    .a = color.byte_a(),
+  };
 
-  for(std::size_t i = 0; i < pixel_count;) {
-    pixels[i++] = r;
-    pixels[i++] = g;
-    pixels[i++] = b;
-    pixels[i++] = a;
-  }
+  std::fill_n(pixels.get(),pixel_count,sdl_color);
 
   glGenTextures(1,&handle_);
   glBindTexture(GL_TEXTURE_2D,handle_);
 
-  if(GLEW_VERSION_3_0) {
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_BASE_LEVEL,0);
-    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,0);
-  }
-
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_BASE_LEVEL,0);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,0);
 
-  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,size_.w,size_.h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.get());
+  glPixelStorei(GL_UNPACK_ALIGNMENT,4);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,size.w,size.h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.get());
 
   glBindTexture(GL_TEXTURE_2D,0); // Unbind texture.
 
@@ -159,15 +203,20 @@ Texture& Texture::operator=(Texture&& other) noexcept {
 }
 
 void Texture::move_from(Texture&& other) noexcept {
+  tex_size_ = std::exchange(other.tex_size_,Size2f{1.0f,1.0f}); // Ensure 1+.
+  src_rect_ = std::exchange(other.src_rect_,Rect4f{});
   handle_ = std::exchange(other.handle_,0);
-  size_ = std::exchange(other.size_,Size2i{});
 }
 
 void Texture::zombify(AssetManKey) noexcept {
   handle_ = 0;
 }
 
-const Size2i& Texture::size() const { return size_; }
+const Size2f& Texture::size() const { return src_rect_.size; }
+
+const Size2f& Texture::tex_size() const { return tex_size_; }
+
+const Rect4f& Texture::src_rect() const { return src_rect_; }
 
 GLuint Texture::handle() const { return handle_; }
 

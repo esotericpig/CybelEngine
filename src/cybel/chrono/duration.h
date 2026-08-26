@@ -10,17 +10,19 @@
 
 #include "cybel/global.h"
 
+// IWYU pragma: no_forward_declare std::formatter
+#include "cybel/text/text_util.h"
+
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <ostream>
 #include <ratio>
 
 namespace cybel {
 
 class Duration final {
 public:
-  static const Duration kZero;
-
   static constexpr Duration from_millis(double millis) noexcept;
   static constexpr Duration from_secs(double secs) noexcept;
   static constexpr Duration from_fps(double fps) noexcept;
@@ -29,16 +31,25 @@ public:
 
   constexpr auto operator<=>(const Duration& other) const = default;
 
-  constexpr Duration operator+(const Duration& other) const;
-  constexpr Duration& operator+=(const Duration& other);
-  constexpr Duration operator-(const Duration& other) const;
-  constexpr Duration& operator-=(const Duration& other);
-  constexpr Duration operator*(double scalar) const;
+  constexpr Duration operator+() const;
+  constexpr Duration operator-() const;
+  constexpr Duration& operator++();
+  constexpr Duration operator++(int);
+  constexpr Duration& operator--();
+  constexpr Duration operator--(int);
+
+  constexpr Duration& operator+=(const Duration& rhs);
+  constexpr Duration& operator-=(const Duration& rhs);
   constexpr Duration& operator*=(double scalar);
-  constexpr Duration operator/(double scalar) const;
   constexpr Duration& operator/=(double scalar);
-  constexpr Duration operator%(double scalar) const;
   constexpr Duration& operator%=(double scalar);
+
+  friend constexpr Duration operator+(const Duration& lhs,const Duration& rhs);
+  friend constexpr Duration operator-(const Duration& lhs,const Duration& rhs);
+  friend constexpr Duration operator*(const Duration& lhs,double scalar);
+  friend constexpr Duration operator*(double scalar,const Duration& rhs);
+  friend constexpr Duration operator/(const Duration& lhs,double scalar);
+  friend constexpr Duration operator%(const Duration& lhs,double scalar);
 
   constexpr Duration& set_to_zero() noexcept;
   constexpr Duration& set_from_millis(double millis) noexcept;
@@ -59,6 +70,7 @@ public:
 
 private:
   friend class Timer;
+  friend struct std::formatter<Duration>;
 
   using millis_t = std::chrono::duration<double,std::milli>;
   using secs_t = std::chrono::duration<double>;
@@ -69,6 +81,15 @@ private:
 
   explicit constexpr Duration(value_t value) noexcept;
 };
+
+constexpr Duration operator+(const Duration& lhs,const Duration& rhs);
+constexpr Duration operator-(const Duration& lhs,const Duration& rhs);
+constexpr Duration operator*(const Duration& lhs,double scalar);
+constexpr Duration operator*(double scalar,const Duration& rhs);
+constexpr Duration operator/(const Duration& lhs,double scalar);
+constexpr Duration operator%(const Duration& lhs,double scalar);
+
+std::ostream& operator<<(std::ostream& out,const Duration& dur);
 
 constexpr Duration Duration::from_millis(double millis) noexcept {
   return Duration{}.set_from_millis(millis);
@@ -85,63 +106,107 @@ constexpr Duration Duration::from_fps(double fps) noexcept {
 constexpr Duration::Duration(value_t value) noexcept
   : value_{value} {}
 
-constexpr Duration Duration::operator+(const Duration& other) const {
-  return Duration{value_ + other.value_};
-}
-
-constexpr Duration& Duration::operator+=(const Duration& other) {
-  value_ += other.value_;
+constexpr Duration Duration::operator+() const {
   return *this;
 }
 
-constexpr Duration Duration::operator-(const Duration& other) const {
-  return Duration{value_ - other.value_};
+constexpr Duration Duration::operator-() const {
+  return Duration{-value_};
 }
 
-constexpr Duration& Duration::operator-=(const Duration& other) {
-  value_ -= other.value_;
+constexpr Duration& Duration::operator++() {
+  ++value_;
+
   return *this;
 }
 
-constexpr Duration Duration::operator*(double scalar) const {
-  return Duration{value_ * scalar};
+constexpr Duration Duration::operator++(int) {
+  return Duration{value_++};
+}
+
+constexpr Duration& Duration::operator--() {
+  --value_;
+
+  return *this;
+}
+
+constexpr Duration Duration::operator--(int) {
+  return Duration{value_--};
+}
+
+constexpr Duration& Duration::operator+=(const Duration& rhs) {
+  value_ += rhs.value_;
+
+  return *this;
+}
+
+constexpr Duration& Duration::operator-=(const Duration& rhs) {
+  value_ -= rhs.value_;
+
+  return *this;
 }
 
 constexpr Duration& Duration::operator*=(double scalar) {
   value_ *= scalar;
-  return *this;
-}
 
-constexpr Duration Duration::operator/(double scalar) const {
-  return Duration{value_ / scalar};
+  return *this;
 }
 
 constexpr Duration& Duration::operator/=(double scalar) {
   value_ /= scalar;
-  return *this;
-}
 
-constexpr Duration Duration::operator%(double scalar) const {
-  return Duration{value_t{std::fmod(value_.count(),scalar)}};
+  return *this;
 }
 
 constexpr Duration& Duration::operator%=(double scalar) {
   value_ = value_t{std::fmod(value_.count(),scalar)};
+
   return *this;
+}
+
+constexpr Duration operator+(const Duration& lhs,const Duration& rhs) {
+  return Duration{lhs.value_ + rhs.value_};
+}
+
+constexpr Duration operator-(const Duration& lhs,const Duration& rhs) {
+  return Duration{lhs.value_ - rhs.value_};
+}
+
+constexpr Duration operator*(const Duration& lhs,double scalar) {
+  return Duration{lhs.value_ * scalar};
+}
+
+constexpr Duration operator*(double scalar,const Duration& rhs) {
+  return Duration{scalar * rhs.value_};
+}
+
+constexpr Duration operator/(const Duration& lhs,double scalar) {
+  return Duration{lhs.value_ / scalar};
+}
+
+constexpr Duration operator%(const Duration& lhs,double scalar) {
+  return Duration{Duration::value_t{std::fmod(lhs.value_.count(),scalar)}};
+}
+
+inline std::ostream& operator<<(std::ostream& out,const Duration& dur) {
+  return out << dur.millis() << "ms";
 }
 
 constexpr Duration& Duration::set_to_zero() noexcept {
   value_ = value_t::zero();
+
   return *this;
 }
 
 constexpr Duration& Duration::set_from_millis(double millis) noexcept {
   value_ = millis_t{millis};
+
   return *this;
 }
 
 constexpr Duration& Duration::set_from_secs(double secs) noexcept {
   value_ = secs_t{secs};
+
   return *this;
 }
 
@@ -155,6 +220,7 @@ constexpr double Duration::secs() const { return secs_t{value_}.count(); }
 
 constexpr double Duration::fps() const {
   const auto s = secs();
+
   return (s > 0.0) ? (1.0 / s) : 0.0;
 }
 
@@ -182,7 +248,17 @@ constexpr std::uint32_t Duration::whole_fps() const {
   return static_cast<std::uint32_t>(fps());
 }
 
-constexpr Duration Duration::kZero{};
+namespace DurationConsts {
+  inline constexpr Duration kZero{};
+}
 
 } // namespace cybel
+
+template <>
+struct std::formatter<cybel::Duration> : std::formatter<cybel::Duration::value_t> {
+  auto format(const cybel::Duration& dur,auto& ctx) const {
+    return std::formatter<cybel::Duration::value_t>::format(dur.value_,ctx);
+  }
+};
+
 #endif

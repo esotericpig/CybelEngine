@@ -7,23 +7,13 @@
 
 #include "ui_sprite.h"
 
-#include "cybel/gfx/color.h"
-
 namespace cybel {
 
 UiSprite::UiSprite(asset_id_t id) noexcept
   : id{id} {}
 
-void UiSprite::draw(Renderer& ren) {
-  // const auto* sprite = sprite_ref.get();
-  // if(sprite == nullptr) { return; }
-  //
-  // ren.wrap_sprite(*sprite,[&](auto& t) { t.draw_quad(pos_,size_); });
-
+void UiSprite::draw([[maybe_unused]] Renderer& ren) {
   // TODO: Implement UiSprite.
-  ren.begin_color(Color4f::kMagenta);
-  ren.draw_quad(pos_,size_);
-  ren.end_color();
 }
 
 } // namespace cybel

@@ -1,4 +1,3 @@
-
 #include <cybel/cybel_engine.h>
 #include <cybel/game.h>
 
@@ -20,7 +19,7 @@ public:
   void on_game_start([[maybe_unused]] CybelEngine& engine,SceneContext& ctx) override {
     ctx.assets.shrink_assets(); // No assets.
 
-    // TODO: Set to fullscreen if want.
+    // Set to fullscreen if want.
     //engine.set_fullscreen(true);
     //engine.set_cursor_visible(false);
 
@@ -32,19 +31,19 @@ public:
   }
 
   void update_scene_logic(const FrameDelta& delta,SceneContext& ctx) override {
-    if(print_stats_ticker_.tick(delta)) {
+    if(stats_ticker_.tick(delta)) {
       print_stats(ctx);
     }
   }
 
 private:
   // Every 1s, print stats.
-  ChronoTicker print_stats_ticker_{Duration::from_secs(1.0f),TickerFlag::kLoop | TickerFlag::kStart};
+  ChronoTicker stats_ticker_{Duration::from_secs(1.0),TickerFlag::kLoop | TickerFlag::kStart};
 
   void print_stats(const SceneContext& ctx) {
     std::cout << TextUtil::fmt(
       "\r> Window Size: {:11} | FPS: {:8.2f}\t",
-      TextUtil::fmt("{}x{}",ctx.view.size.w,ctx.view.size.h),
+      ctx.view.size,
       ctx.engine.avg_fps()
     );
 
@@ -62,16 +61,17 @@ int main() {
     CybelEngine& engine = CybelEngine::init(CybelEngine::Config{
       .title = "00 Window | Cybel Engine",
 
-      // Make the window 50% of the screen size, instead of using `size`.
-      .scale_factor = 0.50f,            // default: (not set)
-      //.size = Size2i{800,600},        // default: 1600x900 (if `scale_factor` not set)
+      // Makes the window about 50% of the screen size (instead of using `size`),
+      // while preserving the aspect ratio of `target_size`.
+      .scale_factor = 0.50f,                // default: (not set)
+      //.size = Size2i{800,600},            // default: 1600x900 (if `scale_factor` not set)
 
       // For 2D scaling only.
-      .target_size = Size2i{800,600},   // default: (copies `size`/`scale_factor`)
+      .target_size = Size2i{800,600},       // default: (copies `size`/`scale_factor`)
 
-      .fps = 110,                       // default: 60
-      .vsync = false,                   // default: true
-      .clear_color = Color4f::kCopper,  // default: Black
+      .fps = 110,                           // default: 60
+      .vsync = false,                       // default: true
+      .clear_color = ColorConsts::kCopper,  // default: Black
     });
 
     engine.run<MyGame>();

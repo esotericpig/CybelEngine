@@ -31,7 +31,7 @@ public:
   Music& operator=(Music&& other) noexcept;
 
   const std::string& id() const;
-  Duration fetch_duration(const Duration& fallback = Duration::kZero) const;
+  Duration fetch_duration(const Duration& fallback = DurationConsts::kZero) const;
 
   Mix_Music* handle() const;
 

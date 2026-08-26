@@ -15,14 +15,14 @@
 #include "cybel/renderer/viewport.h"
 
 #include <algorithm>
-#include <cassert>
 #include <cstddef>
 #include <iterator>
+#include <type_traits>
 
 namespace cybel::gl {
 
-Renderer::Renderer(const Size2i& size,const Size2i& target_size,const Color4f& clear_color)
-  : cybel::Renderer{size,target_size,clear_color} {
+Renderer::Renderer(AssetMan& assets,const Size2i& size,const Size2i& target_size,const Color4f& clear_color)
+  : cybel::Renderer{assets,size,target_size,clear_color} {
   reinit();
 }
 
@@ -70,10 +70,10 @@ cybel::Renderer& Renderer::begin_3d_scene() {
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
 
-  const auto view_h = std::max(view().size.h,1);
+  const auto view_h = std::max(view().size.h,1.0f);
 
   // With (...,0.1,100.0), it had some weird clipping on the edges for 1600x900 for some reason.
-  gluPerspective(45.0,static_cast<GLdouble>(view().size.w) / view_h,0.01,5.0);
+  gluPerspective(45.0,view().size.w / view_h,0.01,5.0);
 
   glMatrixMode(GL_MODELVIEW);
   glLoadIdentity();
@@ -90,58 +90,53 @@ cybel::Renderer& Renderer::begin_color(const Color4f& color) {
 
 cybel::Renderer& Renderer::end_color() {
   cybel::Renderer::end_color();
-  glColor4f(color_.r,color_.g,color_.b,color_.a);
+  glColor4f(color().r,color().g,color().b,color().a);
 
   return *this;
 }
 
-cybel::Renderer& Renderer::draw_quad(const Pos5f& bounds) {
+void Renderer::draw_quad_raw(const Pos3f& pos,const Size2f& size,const Color4f& color) {
   CYBEL_METRICS_COUNT("Flush Draw",1);
 
-  const auto [x1,y1,x2,y2,z] = bounds;
+  const auto [x1,y1,z] = pos;
+  const auto x2 = x1 + size.w;
+  const auto y2 = y1 + size.h;
+  const auto& c = this->color();
 
+  glColor4f(color.r,color.g,color.b,color.a);
   glBegin(GL_QUADS);
     glVertex3f(x1,y1,z);
     glVertex3f(x2,y1,z);
     glVertex3f(x2,y2,z);
     glVertex3f(x1,y2,z);
   glEnd();
-
-  return *this;
+  glColor4f(c.r,c.g,c.b,c.a);
 }
 
-cybel::Renderer& Renderer::draw_quad(const Pos4f& src,const Pos5f& bounds) {
+void Renderer::draw_texture_raw(GLuint handle,const Pos3f& pos,const Size2f& size,const Color4f& tint,
+                                const Pos4f& uv_bounds) {
   CYBEL_METRICS_COUNT("Flush Draw",1);
 
-  const auto [t_x1,t_y1,t_x2,t_y2] = src;
-  const auto [x1,y1,x2,y2,z] = bounds;
+  const auto [x1,y1,z] = pos;
+  const auto x2 = x1 + size.w;
+  const auto y2 = y1 + size.h;
+  const auto& c = this->color();
+  const auto [t_x1,t_y1,t_x2,t_y2] = uv_bounds;
 
+  glEnable(GL_TEXTURE_2D);
+  glBindTexture(GL_TEXTURE_2D,handle);
+
+  glColor4f(tint.r,tint.g,tint.b,tint.a);
   glBegin(GL_QUADS);
     glTexCoord2f(t_x1,t_y1); glVertex3f(x1,y1,z);
     glTexCoord2f(t_x2,t_y1); glVertex3f(x2,y1,z);
     glTexCoord2f(t_x2,t_y2); glVertex3f(x2,y2,z);
     glTexCoord2f(t_x1,t_y2); glVertex3f(x1,y2,z);
   glEnd();
-
-  return *this;
-}
-
-cybel::Renderer& Renderer::begin_texture(GLuint handle) {
-  cybel::Renderer::begin_texture(handle);
-
-  glEnable(GL_TEXTURE_2D);
-  glBindTexture(GL_TEXTURE_2D,handle);
-
-  return *this;
-}
-
-cybel::Renderer& Renderer::end_texture() {
-  cybel::Renderer::end_texture();
+  glColor4f(c.r,c.g,c.b,c.a);
 
   glBindTexture(GL_TEXTURE_2D,0); // Unbind.
   //glDisable(GL_TEXTURE_2D);
-
-  return *this;
 }
 
 void Renderer::translate_model_matrix(const Pos3f& pos) {
@@ -169,15 +164,15 @@ void Renderer::delete_quad_commands(GLuint id,int count) {
 }
 
 void Renderer::compile_quad_command(GLuint id,int index,const QuadCommand& quad) {
-  assert(std::size(quad.tex_coords) >= 4);
-  assert(std::size(quad.vertices) >= 4);
-
   glNewList(id + static_cast<GLuint>(index),GL_COMPILE);
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D,quad.tex_handle);
 
     glBegin(GL_QUADS);
       glNormal3f(quad.normal.x,quad.normal.y,quad.normal.z);
+
+      static_assert(std::extent_v<decltype(quad.tex_coords)> >= 4);
+      static_assert(std::extent_v<decltype(quad.vertices)> >= 4);
 
       for(std::size_t i = 0; i < 4; ++i) {
         const auto& t = quad.tex_coords[i];

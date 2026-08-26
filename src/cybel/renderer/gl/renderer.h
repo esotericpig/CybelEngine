@@ -24,7 +24,7 @@ namespace cybel::gl {
 
 class Renderer final : public cybel::Renderer {
 public:
-  explicit Renderer(const Size2i& size,const Size2i& target_size,const Color4f& clear_color);
+  explicit Renderer(AssetMan& assets,const Size2i& size,const Size2i& target_size,const Color4f& clear_color);
 
   void on_gpu_context_restore(GpuContextKey) override;
 
@@ -33,8 +33,6 @@ public:
 
   cybel::Renderer& begin_color(const Color4f& color) override;
   cybel::Renderer& end_color() override;
-
-  cybel::Renderer& end_texture() override;
 
   void translate_model_matrix(const Pos3f& pos) override;
   void rotate_model_matrix(float angle_degrees,const Pos3f& axis) override;
@@ -49,10 +47,10 @@ public:
   void flush_draws() override;
 
 protected:
-  cybel::Renderer& draw_quad(const Pos5f& bounds) override;
-  cybel::Renderer& draw_quad(const Pos4f& src,const Pos5f& bounds) override;
+  void draw_quad_raw(const Pos3f& pos,const Size2f& size,const Color4f& color) override;
 
-  cybel::Renderer& begin_texture(GLuint handle) override;
+  void draw_texture_raw(GLuint handle,const Pos3f& pos,const Size2f& size,const Color4f& tint,
+                        const Pos4f& uv_bounds) override;
 
 private:
   void reinit();

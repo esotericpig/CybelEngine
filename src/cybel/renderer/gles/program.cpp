@@ -57,11 +57,8 @@ Program::Program(std::string_view vert_src,std::string_view frag_src) {
 }
 
 void Program::attach_shader(const Shader& shader) {
-  GlCommon::clear_errors();
-  GLenum error = GL_NO_ERROR;
-
   glAttachShader(handle_,shader.handle());
-  error = glGetError();
+  const auto error = glGetError();
 
   if(error != GL_NO_ERROR) {
     destroy();

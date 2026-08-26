@@ -30,8 +30,8 @@ Particle& Particle::age_by(float delta_time) {
   pos.x += (pos_vel.x * delta_time);
   pos.y += (pos_vel.y * delta_time);
   pos.z += (pos_vel.z * delta_time);
-  render_pos.x = pos.x - (size.w / 2.0f);
-  render_pos.y = pos.y - (size.h / 2.0f);
+  render_pos.x = pos.x - (size.w * 0.5f);
+  render_pos.y = pos.y - (size.h * 0.5f);
   render_pos.z = pos.z;
   spin_angle += (spin_vel * delta_time);
 

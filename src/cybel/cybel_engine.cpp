@@ -72,7 +72,7 @@ CybelEngine::CybelEngine(Config config)
 
   file_sys_ = std::unique_ptr<FileSys>(new FileSys{});
   asset_man_ = std::make_unique<AssetMan>(audio_player_->is_alive(),[this] { on_gpu_gfx_reload(); });
-  renderer_ = Renderer::build(config.size,config.target_size,config.clear_color);
+  renderer_ = Renderer::build(*asset_man_,config.size,config.target_size,config.clear_color);
   input_man_ = std::make_unique<InputMan>([this](auto id) { on_input_event(id); });
 
   scene_ctx_ = std::make_unique<SceneContext>(SceneContext{
@@ -471,7 +471,7 @@ void CybelEngine::sync_size(bool force) {
 }
 
 void CybelEngine::resize(const Size2i& size,bool force) {
-  if(!force && size == renderer_->view().size) {
+  if(!force && size == renderer_->view().size.to_size2<int>()) {
     return; // Size didn't change.
   }
 
@@ -500,7 +500,7 @@ void CybelEngine::handle_events() {
   SDL_Event event{};
   // Store in a var to prevent re-sizing a bunch of times in the loop (costly),
   // while the user is still dragging the window corner/edge.
-  bool should_resize = false;
+  bool resized = false;
 
   while(SDL_PollEvent(&event) != 0) {
     switch(event.type) {
@@ -513,7 +513,7 @@ void CybelEngine::handle_events() {
         switch(event.window.event) {
           case SDL_WINDOWEVENT_RESIZED:
           case SDL_WINDOWEVENT_SIZE_CHANGED:
-            should_resize = true;
+            resized = true;
             break;
         }
         break;
@@ -524,7 +524,7 @@ void CybelEngine::handle_events() {
     }
   }
 
-  if(should_resize) { sync_size(false); }
+  if(resized) { sync_size(false); }
 }
 
 void CybelEngine::handle_core_events_only() {
@@ -557,14 +557,13 @@ void CybelEngine::set_title(const std::string& title) { SDL_SetWindowTitle(core_
 void CybelEngine::reset_title() { set_title(title_); }
 
 void CybelEngine::set_fullscreen(bool fullscreen,bool windowed) {
-  const auto result = SDL_SetWindowFullscreen(
-    core_.window,
-    fullscreen ? (windowed ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN) : 0
-  );
+  const Uint32 mode = fullscreen ? (windowed ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN) : 0;
+  const auto result = SDL_SetWindowFullscreen(core_.window,mode);
 
   if(result != 0) {
-    const char* desc = fullscreen ? (windowed ? "windowed fullscreen" : "fullscreen") : "windowed";
-    std::cerr << "[WARN] Failed to set window to [" << desc << "] with error [" << result << "]: "
+    const char* mode_desc = fullscreen ? (windowed ? "windowed fullscreen" : "fullscreen") : "windowed";
+
+    std::cerr << "[WARN] Failed to set window mode to `" << mode_desc << "`; error [" << result << "]: "
               << SDL_GetError() << '.' << std::endl;
   }
 }

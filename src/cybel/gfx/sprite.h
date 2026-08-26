@@ -13,6 +13,7 @@
 #include "cybel/assets/asset_man_key.h"
 #include "cybel/gfx/texture.h"
 #include "cybel/math/pos.h"
+#include "cybel/math/rect.h"
 #include "cybel/math/size.h"
 #include "cybel/wraps/opengl.h"
 
@@ -26,21 +27,18 @@ public:
     int padding = 0;
   };
 
-  static Pos4f build_src(const Size2i& texture_size,const Pos2i& offset,const Size2i& size,int padding);
-  static Size2i calc_size(const Size2i& texture_size,const Pos2i& offset,const Size2i& size,int padding);
-
-  explicit Sprite(AssetManKey,const Texture& texture);
   explicit Sprite(AssetManKey,const Texture& texture,const Config& config);
 
-  const Size2i& size() const;
+  const Size2f& size() const;
 
-  const Pos4f& src() const;
-  GLuint handle() const;
+  const Size2f& tex_size() const;
+  const Rect4f& src_rect() const;
+  GLuint tex_handle() const;
 
 private:
-  GLuint handle_ = 0;
-  Size2i size_{};
-  Pos4f src_{};
+  GLuint tex_handle_ = 0;
+  Size2f tex_size_{};
+  Rect4f src_rect_{};
 };
 
 } // namespace cybel

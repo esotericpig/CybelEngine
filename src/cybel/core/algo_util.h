@@ -27,7 +27,7 @@ namespace AlgoUtil {
   std::size_t build_hash(const Args&... args);
 
   template <typename T>
-  void grow_for_index(std::vector<T>& vec,std::size_t index);
+  void grow_for_index(std::vector<T>& vec,std::size_t index,double growth_factor = 1.5);
   template <typename T>
   std::string join_with(const std::vector<T>& vec,std::string_view separator);
   template <typename T>
@@ -44,10 +44,10 @@ std::size_t AlgoUtil::build_hash(const Args&... args) {
 }
 
 template <typename T>
-void AlgoUtil::grow_for_index(std::vector<T>& vec,std::size_t index) {
+void AlgoUtil::grow_for_index(std::vector<T>& vec,std::size_t index,double growth_factor) {
   if(index < vec.size()) { return; }
 
-  const auto new_size = static_cast<std::size_t>(static_cast<double>(index + 1) * 1.5);
+  const auto new_size = static_cast<std::size_t>(static_cast<double>(index + 1) * growth_factor);
   vec.resize(new_size);
 
   assert(index < vec.size());
@@ -58,11 +58,11 @@ std::string AlgoUtil::join_with(const std::vector<T>& vec,std::string_view separ
   if(vec.empty()) { return ""; }
 
   std::string result{};
-  auto it = vec.cbegin();
+  auto it = vec.begin();
 
   result += *it;
 
-  for(++it; it != vec.cend(); ++it) {
+  for(++it; it != vec.end(); ++it) {
     result += separator;
     result += *it;
   }

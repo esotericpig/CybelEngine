@@ -35,12 +35,9 @@ class CpuGfxLoader final {
 public:
   explicit CpuGfxLoader(AssetManKey,AssetMan& asset_man) noexcept;
 
-  template <AssetIdLike Id>
-  Image& load_image(Id id,const std::filesystem::path& file);
-  template <AssetIdLike Id>
-  Image& load_image(Id id,const Size2i& size,const Color4f& color);
-  template <AssetIdLike Id>
-  Image& load_image(Id id,const Image& other);
+  Image& load_image(AssetIdLike auto id,const std::filesystem::path& file);
+  Image& load_image(AssetIdLike auto id,const Size2i& size,const Color4f& color);
+  Image& load_image(AssetIdLike auto id,const Image& other);
 
 private:
   AssetMan& asset_man_;
@@ -54,25 +51,17 @@ public:
   Image load_image(const Size2i& size,const Color4f& color);
   Image load_image(const Image& other);
 
-  template <AssetIdLike Id>
-  Texture& load_texture(Id id,const Image& image);
-  template <AssetIdLike Id>
-  Texture& load_texture(Id id,const Color4f& color);
-  template <AssetIdLike Id>
-  Texture& load_texture(Id id,const Size2i& size,const Color4f& color);
+  Texture& load_texture(AssetIdLike auto id,const Image& image,const Texture::Config& config = {});
+  Texture& load_texture(AssetIdLike auto id,const Color4f& color);
+  Texture& load_texture(AssetIdLike auto id,const Size2i& size,const Color4f& color);
 
-  Texture& load_texture(const Image& image);
+  Texture& load_texture(const Image& image,const Texture::Config& config = {});
   Texture& load_texture(const Color4f& color);
   Texture& load_texture(const Size2i& size,const Color4f& color);
 
-  template <AssetIdLike Id>
-  Sprite& load_sprite(Id id,Texture& texture);
-  template <AssetIdLike Id>
-  Sprite& load_sprite(Id id,Texture& texture,const Sprite::Config& config);
-  template <AssetIdLike Id>
-  SpriteAtlas& load_sprite_atlas(Id id,Texture& texture,const SpriteAtlas::Config& config);
-  template <AssetIdLike Id>
-  FontAtlas& load_font_atlas(Id id,Texture& texture,const FontAtlas::Config& config);
+  Sprite& load_sprite(AssetIdLike auto id,Texture& texture,const Sprite::Config& config = {});
+  SpriteAtlas& load_sprite_atlas(AssetIdLike auto id,Texture& texture,const SpriteAtlas::Config& config);
+  FontAtlas& load_font_atlas(AssetIdLike auto id,Texture& texture,const FontAtlas::Config& config);
 
 private:
   AssetMan& asset_man_;
@@ -82,10 +71,8 @@ class AudioLoader final {
 public:
   explicit AudioLoader(AssetManKey,AssetMan& asset_man) noexcept;
 
-  template <AssetIdLike Id>
-  Music* load_music(Id id,const std::filesystem::path& file);
-  template <AssetIdLike Id>
-  Sound* load_sound(Id id,const std::filesystem::path& file);
+  Music* load_music(AssetIdLike auto id,const std::filesystem::path& file);
+  Sound* load_sound(AssetIdLike auto id,const std::filesystem::path& file);
 
 private:
   AssetMan& asset_man_;
@@ -107,8 +94,8 @@ Image& CpuGfxLoader::load_image(Id id,const Image& other) {
 }
 
 template <AssetIdLike Id>
-Texture& GpuGfxLoader::load_texture(Id id,const Image& image) {
-  return asset_man_.load_gfx_asset<Texture,Id>(AssetLoaderKey{},id,image);
+Texture& GpuGfxLoader::load_texture(Id id,const Image& image,const Texture::Config& config) {
+  return asset_man_.load_gfx_asset<Texture,Id>(AssetLoaderKey{},id,image,config);
 }
 
 template <AssetIdLike Id>
@@ -119,11 +106,6 @@ Texture& GpuGfxLoader::load_texture(Id id,const Color4f& color) {
 template <AssetIdLike Id>
 Texture& GpuGfxLoader::load_texture(Id id,const Size2i& size,const Color4f& color) {
   return asset_man_.load_gfx_asset<Texture,Id>(AssetLoaderKey{},id,size,color);
-}
-
-template <AssetIdLike Id>
-Sprite& GpuGfxLoader::load_sprite(Id id,Texture& texture) {
-  return asset_man_.load_gfx_asset<Sprite,Id>(AssetLoaderKey{},id,texture);
 }
 
 template <AssetIdLike Id>

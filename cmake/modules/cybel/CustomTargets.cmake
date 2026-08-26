@@ -27,7 +27,7 @@ include_guard(GLOBAL)
 #      - Default: `CMAKE_CXX_STANDARD` if set.
 #      - Example: CXX_V 20
 # @arg ARGS : string[]? - Options to pass to Cppcheck.
-#      - Example: ARGS --suppress=checkersReport --suppress=functionConst
+#      - Example: ARGS --suppress=checkersReport --suppress=missingInclude
 function(cybel_add_cppcheck_target)
   cmake_parse_arguments(PARSE_ARGV 0 arg
       # Flags.
@@ -39,6 +39,7 @@ function(cybel_add_cppcheck_target)
   )
 
   set(default_exe "cppcheck")
+  # If the var is defined, uses the var instead of searching.
   find_program(CPPCHECK_EXE NAMES "${default_exe}")
 
   if(NOT CPPCHECK_EXE)
@@ -82,7 +83,7 @@ function(cybel_add_cppcheck_target)
         --suppress=shadowFunction
         --suppress=unknownMacro # For Emscripten: EM_ASM(), etc.
         --suppress=unmatchedSuppression
-#        --suppress=unsignedLessThanZero
+        --suppress=unsignedLessThanZero
         --suppress=unusedFunction
 #        --suppress=unusedPrivateFunction
 #        --suppress=useStlAlgorithm
