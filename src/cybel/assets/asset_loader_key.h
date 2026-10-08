@@ -19,7 +19,7 @@ private:
   friend class GpuGfxLoader;
   friend class AudioLoader;
 
-  explicit constexpr AssetLoaderKey() noexcept = default;
+  constexpr AssetLoaderKey() noexcept = default;
 };
 
 } // namespace cybel

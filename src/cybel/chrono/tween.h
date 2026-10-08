@@ -26,7 +26,7 @@ public:
   T duration{1.0};
   T progress{};
 
-  explicit Tween() noexcept = default;
+  Tween() noexcept = default;
   explicit Tween(T duration,bool play = false);
   explicit Tween(T progress,T duration,bool play = false);
 

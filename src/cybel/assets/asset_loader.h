@@ -19,7 +19,7 @@ namespace cybel {
 
 class AssetLoader {
 public:
-  explicit AssetLoader() = default;
+  AssetLoader() = default;
   virtual ~AssetLoader() noexcept = default;
 
   virtual void load_cpu_gfx(AssetMan& assets,CpuGfxLoader& gfx);

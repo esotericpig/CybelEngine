@@ -16,7 +16,7 @@ namespace cybel {
 
 class Gamepad final {
 public:
-  explicit Gamepad() noexcept = default;
+  Gamepad() noexcept = default;
   ~Gamepad() noexcept;
 
   Gamepad(const Gamepad& other) = delete;

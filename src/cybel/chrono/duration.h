@@ -27,7 +27,7 @@ public:
   static constexpr Duration from_secs(double secs) noexcept;
   static constexpr Duration from_fps(double fps) noexcept;
 
-  explicit constexpr Duration() noexcept = default;
+  constexpr Duration() noexcept = default;
 
   constexpr auto operator<=>(const Duration& other) const = default;
 

@@ -136,7 +136,7 @@ private:
     SDL_Window* window = nullptr;
     SDL_GLContext gl_context = nullptr;
 
-    explicit EngineCore() noexcept = default;
+    EngineCore() noexcept = default;
     ~EngineCore() noexcept;
 
     EngineCore(const EngineCore& other) = delete;

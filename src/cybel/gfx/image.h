@@ -79,7 +79,7 @@ private:
   Size2i size_{};
   mutable bool is_locked_ = false;
 
-  explicit Image() noexcept = default;
+  Image() noexcept = default;
 
   void destroy() noexcept;
   void move_from(Image&& other) noexcept;

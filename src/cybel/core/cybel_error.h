@@ -23,7 +23,7 @@ class CybelError : public std::runtime_error {
 public:
   using std::runtime_error::runtime_error;
 
-  explicit CybelError();
+  CybelError();
   explicit CybelError(std::string_view msg);
 
   template <typename... Args>

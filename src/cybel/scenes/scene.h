@@ -23,7 +23,7 @@ struct SceneContext;
 
 class Scene {
 public:
-  explicit Scene() = default;
+  Scene() = default;
   virtual ~Scene() noexcept = default;
 
   virtual void on_scene_enter(SceneContext& ctx);

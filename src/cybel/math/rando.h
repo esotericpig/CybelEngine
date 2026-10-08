@@ -77,7 +77,7 @@ private:
   std::uniform_int_distribution<> int_distr_{};
   std::uniform_int_distribution<std::size_t> size_t_distr_{};
 
-  explicit Rando() = default;
+  Rando() = default;
 };
 
 template <typename RandIt>

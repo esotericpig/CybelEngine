@@ -17,7 +17,7 @@ class AssetManKey final {
 private:
   friend class AssetMan;
 
-  explicit constexpr AssetManKey() noexcept = default;
+  constexpr AssetManKey() noexcept = default;
 };
 
 } // namespace cybel

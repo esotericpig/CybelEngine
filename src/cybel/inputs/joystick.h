@@ -16,7 +16,7 @@ namespace cybel {
 
 class Joystick final {
 public:
-  explicit Joystick() noexcept = default;
+  Joystick() noexcept = default;
   ~Joystick() noexcept;
 
   Joystick(const Joystick& other) = delete;

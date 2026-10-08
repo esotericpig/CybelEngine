@@ -39,7 +39,7 @@ public:
   T value{};
   T interval{};
 
-  explicit Ticker() noexcept = default;
+  Ticker() noexcept = default;
   explicit Ticker(T interval,int flags = TickerFlag::kNone) noexcept;
   explicit Ticker(T value,T interval,int flags = TickerFlag::kNone) noexcept;
 

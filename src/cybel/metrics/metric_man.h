@@ -133,7 +133,7 @@ private:
   Timer print_and_reset_timer_{true};
   std::size_t max_name_len_ = 1;
 
-  explicit MetricMan() = default;
+  MetricMan() = default;
 
   void begin_profile(std::size_t id);
   void end_profile(std::size_t id);

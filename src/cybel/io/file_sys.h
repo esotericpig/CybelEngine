@@ -26,7 +26,7 @@ private:
   std::filesystem::path base_dir_ = fetch_base_dir();
   std::filesystem::path app_image_dir_ = fetch_app_image_dir();
 
-  explicit FileSys() = default;
+  FileSys() = default;
 
   /// NOTE: This should only ever be called once, since it uses SDL_GetBasePath()
   ///       which is an expensive operation, and it must be called after SDL_Init()

@@ -35,7 +35,7 @@ public:
   /// For `rune_offset`, use a negative number to start from the end, just like begin().
   static RuneIterator end(std::string_view str,difference_type rune_offset);
 
-  explicit RuneIterator() = default;
+  RuneIterator() = default;
 
   bool operator==(const RuneIterator& other) const;
   std::strong_ordering operator<=>(const RuneIterator& other) const;

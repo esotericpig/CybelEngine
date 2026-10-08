@@ -35,7 +35,7 @@ public:
   explicit RuneView(std::string_view str,difference_type begin_rune_range = 0,
                     difference_type end_rune_range = 0);
 
-  explicit RuneView() = default;
+  RuneView() = default;
 
   iterator begin() const;
   iterator end() const;
