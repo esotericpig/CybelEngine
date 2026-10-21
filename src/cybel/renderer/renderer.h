@@ -22,9 +22,9 @@
 #include "cybel/math/rect.h"
 #include "cybel/math/size.h"
 #include "cybel/renderer/brushes/font_atlas_brush.h"
+#include "cybel/renderer/cmds/quad_command.h"
 #include "cybel/renderer/draw_params.h"
 #include "cybel/renderer/gpu_context_key.h"
-#include "cybel/renderer/quad_command.h"
 #include "cybel/renderer/viewport.h"
 #include "cybel/wraps/opengl.h"
 

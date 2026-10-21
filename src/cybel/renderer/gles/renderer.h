@@ -16,10 +16,10 @@
 #include "cybel/gfx/color.h"
 #include "cybel/math/pos.h"
 #include "cybel/math/size.h"
+#include "cybel/renderer/cmds/quad_command.h"
 #include "cybel/renderer/gles/gles_util.h"
 #include "cybel/renderer/gles/quad_renderer.h"
 #include "cybel/renderer/gpu_context_key.h"
-#include "cybel/renderer/quad_command.h"
 #include "cybel/renderer/renderer.h"
 #include "cybel/wraps/opengl.h"
 

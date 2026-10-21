@@ -5,12 +5,12 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-#ifndef CYBEL_RENDERER_QUAD_COMMANDS_H_
-#define CYBEL_RENDERER_QUAD_COMMANDS_H_
+#ifndef CYBEL_RENDERER_CMDS_QUAD_COMMANDS_H_
+#define CYBEL_RENDERER_CMDS_QUAD_COMMANDS_H_
 
 #include "cybel/global.h"
 
-#include "cybel/renderer/quad_command.h"
+#include "cybel/renderer/cmds/quad_command.h"
 #include "cybel/wraps/opengl.h"
 
 #include <memory>

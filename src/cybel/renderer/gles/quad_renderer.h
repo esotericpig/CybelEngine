@@ -15,9 +15,9 @@
 #include "cybel/gfx/color.h"
 #include "cybel/math/pos.h"
 #include "cybel/math/size.h"
+#include "cybel/renderer/cmds/quad_command.h"
+#include "cybel/renderer/cmds/quad_commands.h"
 #include "cybel/renderer/gles/program.h"
-#include "cybel/renderer/quad_command.h"
-#include "cybel/renderer/quad_commands.h"
 #include "cybel/renderer/renderer_consts.h"
 #include "cybel/wraps/opengl.h"
 
