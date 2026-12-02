@@ -146,6 +146,7 @@ public:
   static Size2f pick_font_spacing(const Size2f& custom_font_spacing);
 
   FontAtlasBrush& reset_params();
+  FontAtlasBrush& set(float font_size,const Color4f& font_color = ColorConsts::kUnset);
   FontAtlasBrush& set(const Pos3f& pos,float font_size = -1.0f,
                       const Color4f& font_color = ColorConsts::kUnset);
   FontAtlasBrush& set(const Pos3f& pos,const Color4f& font_color);

@@ -158,13 +158,19 @@ public:
                        const Color4f& font_color = ColorConsts::kUnset);
   Renderer& draw_rtext(FontAtlas& font,std::string_view rtext,const Pos3f& pos,const DrawTextParams& p);
 
+  FontAtlasBrush font_atlas_brush(const FontAtlasStyle& font,float font_size = -1.0f,
+                                  const Color4f& font_color = ColorConsts::kUnset);
   FontAtlasBrush font_atlas_brush(const FontAtlasStyle& font,const Pos3f& pos,float font_size = -1.0f,
                                   const Color4f& font_color = ColorConsts::kUnset);
   FontAtlasBrush font_atlas_brush(const FontAtlasStyle& font,const Pos3f& pos,const Color4f& font_color);
   FontAtlasBrush font_atlas_brush(const FontAtlasStyle& font,const Pos3f& pos,const DrawTextParams& p);
+  FontAtlasBrush font_atlas_brush(AssetIdLike auto font_atlas_id,float font_size,
+                                  const Color4f& font_color = ColorConsts::kUnset);
   FontAtlasBrush font_atlas_brush(AssetIdLike auto font_atlas_id,const Pos3f& pos,float font_size,
                                   const Color4f& font_color = ColorConsts::kUnset);
   FontAtlasBrush font_atlas_brush(AssetIdLike auto font_atlas_id,const Pos3f& pos,const DrawTextParams& p);
+  FontAtlasBrush font_atlas_brush(FontAtlas& font,float font_size,
+                                  const Color4f& font_color = ColorConsts::kUnset);
   FontAtlasBrush font_atlas_brush(FontAtlas& font,const Pos3f& pos,float font_size,
                                   const Color4f& font_color = ColorConsts::kUnset);
   FontAtlasBrush font_atlas_brush(FontAtlas& font,const Pos3f& pos,const DrawTextParams& p);
@@ -357,6 +363,11 @@ Renderer& Renderer::draw_rtext(AssetIdLike auto font_atlas_id,std::string_view r
 Renderer& Renderer::draw_rtext(AssetIdLike auto font_atlas_id,std::string_view rtext,const Pos3f& pos,
                                const DrawTextParams& p) {
   return draw_rtext(asset_man_.font_atlas(font_atlas_id),rtext,pos,p);
+}
+
+FontAtlasBrush Renderer::font_atlas_brush(AssetIdLike auto font_atlas_id,float font_size,
+                                          const Color4f& font_color) {
+  return font_atlas_brush(asset_man_.font_atlas(font_atlas_id),font_size,font_color);
 }
 
 FontAtlasBrush Renderer::font_atlas_brush(AssetIdLike auto font_atlas_id,const Pos3f& pos,float font_size,

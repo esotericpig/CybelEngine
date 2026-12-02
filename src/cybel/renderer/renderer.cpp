@@ -561,6 +561,14 @@ Renderer& Renderer::draw_rtext(FontAtlas& font,std::string_view rtext,const Pos3
   return *this;
 }
 
+FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,float font_size,
+                                          const Color4f& font_color) {
+  FontAtlasBrush brush{*this,asset_man_,font};
+  brush.set(font_size,font_color);
+
+  return brush;
+}
+
 FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f& pos,float font_size,
                                           const Color4f& font_color) {
   FontAtlasBrush brush{*this,asset_man_,font};
@@ -581,6 +589,13 @@ FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f
                                           const DrawTextParams& p) {
   FontAtlasBrush brush{*this,asset_man_,font};
   brush.set(pos,p);
+
+  return brush;
+}
+
+FontAtlasBrush Renderer::font_atlas_brush(FontAtlas& font,float font_size,const Color4f& font_color) {
+  FontAtlasBrush brush{*this,font};
+  brush.set(font_size,font_color);
 
   return brush;
 }

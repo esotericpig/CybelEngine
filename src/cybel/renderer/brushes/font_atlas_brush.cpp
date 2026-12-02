@@ -543,6 +543,17 @@ FontAtlasBrush& FontAtlasBrush::reset_params() {
   return *this;
 }
 
+FontAtlasBrush& FontAtlasBrush::set(float font_size,const Color4f& font_color) {
+  if(font_size != -1.0f) {
+    p.font_size = font_size;
+  }
+  if(font_color != ColorConsts::kUnset) {
+    p.font_color = font_color;
+  }
+
+  return *this;
+}
+
 FontAtlasBrush& FontAtlasBrush::set(const Pos3f& pos,float font_size,const Color4f& font_color) {
   set_pos(pos);
 
