@@ -146,16 +146,16 @@ public:
   static Size2f pick_font_spacing(const Size2f& custom_font_spacing);
 
   FontAtlasBrush& reset_params();
-  FontAtlasBrush& set_maybe(const Pos3f& pos,float font_size = -1.0f,
-                            const Color4f& font_color = ColorConsts::kUnset);
-  FontAtlasBrush& set_maybe(const Pos3f& pos,const Color4f& font_color);
-  FontAtlasBrush& set_maybe(const Pos3f& pos,const DrawTextParams& dtp);
+  FontAtlasBrush& set(const Pos3f& pos,float font_size = -1.0f,
+                      const Color4f& font_color = ColorConsts::kUnset);
+  FontAtlasBrush& set(const Pos3f& pos,const Color4f& font_color);
+  FontAtlasBrush& set(const Pos3f& pos,const DrawTextParams& p_p);
   FontAtlasBrush& set_font_style(AssetMan& assets,const FontAtlasStyle& font);
   FontAtlasBrush& set_font(AssetMan& assets,AssetIdLike auto font_atlas_id);
   FontAtlasBrush& set_font(FontAtlas& font);
-  FontAtlasBrush& set_all_pos(const Pos3f& pos);
+  FontAtlasBrush& set_pos(const Pos3f& p_pos);
   FontAtlasBrush& set_params(const FontAtlasStyle& font);
-  FontAtlasBrush& set_params_maybe(const PrintParams& pp);
+  FontAtlasBrush& set_params(const PrintParams& pp);
 
   Renderer& ren() const;
   FontAtlas& font() const;

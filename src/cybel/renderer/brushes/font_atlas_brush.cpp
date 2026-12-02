@@ -29,7 +29,7 @@ FontAtlasBrush& FontAtlasBrush::puts(std::string_view text) {
 }
 
 FontAtlasBrush& FontAtlasBrush::puts(std::string_view text,const PrintParams& pp) {
-  return set_params_maybe(pp).puts(text);
+  return set_params(pp).puts(text);
 }
 
 FontAtlasBrush& FontAtlasBrush::puts(char32_t rune) {
@@ -37,7 +37,7 @@ FontAtlasBrush& FontAtlasBrush::puts(char32_t rune) {
 }
 
 FontAtlasBrush& FontAtlasBrush::puts(char32_t rune,const PrintParams& pp) {
-  return set_params_maybe(pp).puts(rune);
+  return set_params(pp).puts(rune);
 }
 
 FontAtlasBrush& FontAtlasBrush::puts() {
@@ -59,7 +59,7 @@ FontAtlasBrush& FontAtlasBrush::puts_rt(std::string_view rtext) {
 }
 
 FontAtlasBrush& FontAtlasBrush::puts_rt(std::string_view rtext,const PrintParams& pp) {
-  return set_params_maybe(pp).puts_rt(rtext);
+  return set_params(pp).puts_rt(rtext);
 }
 
 FontAtlasBrush& FontAtlasBrush::print(std::string_view text) {
@@ -67,7 +67,7 @@ FontAtlasBrush& FontAtlasBrush::print(std::string_view text) {
 }
 
 FontAtlasBrush& FontAtlasBrush::print(std::string_view text,const PrintParams& pp) {
-  return set_params_maybe(pp).print(text);
+  return set_params(pp).print(text);
 }
 
 FontAtlasBrush& FontAtlasBrush::print(char32_t rune) {
@@ -75,7 +75,7 @@ FontAtlasBrush& FontAtlasBrush::print(char32_t rune) {
 }
 
 FontAtlasBrush& FontAtlasBrush::print(char32_t rune,const PrintParams& pp) {
-  return set_params_maybe(pp).print(rune);
+  return set_params(pp).print(rune);
 }
 
 FontAtlasBrush& FontAtlasBrush::print() {
@@ -96,7 +96,7 @@ FontAtlasBrush& FontAtlasBrush::print_rt(std::string_view rtext) {
 }
 
 FontAtlasBrush& FontAtlasBrush::print_rt(std::string_view rtext,const PrintParams& pp) {
-  return set_params_maybe(pp).print_rt(rtext);
+  return set_params(pp).print_rt(rtext);
 }
 
 FontAtlasBrush& FontAtlasBrush::print_imp(std::string_view text,bool is_puts) {
@@ -220,7 +220,7 @@ void FontAtlasBrush::print_rt_imp_inline_bgs(std::string_view rtext,const Size2f
 
   color_stack_.reset(ColorConsts::kUnset);
 
-  const auto flush_draw_inline_bg = [&] {
+  const auto flush_draw_inline_bg = [this,&bg_pos,&bg_pos_x_begin,&cell_size] {
     if(color_stack_.top().a != 0.0f && bg_pos.x > bg_pos_x_begin) {
       ren().draw_quad(Pos3f{bg_pos_x_begin,bg_pos.y},Size2f{bg_pos.x - bg_pos_x_begin,cell_size.h},
                       color_stack_.top());
@@ -543,8 +543,8 @@ FontAtlasBrush& FontAtlasBrush::reset_params() {
   return *this;
 }
 
-FontAtlasBrush& FontAtlasBrush::set_maybe(const Pos3f& pos,float font_size,const Color4f& font_color) {
-  set_all_pos(pos);
+FontAtlasBrush& FontAtlasBrush::set(const Pos3f& pos,float font_size,const Color4f& font_color) {
+  set_pos(pos);
 
   if(font_size != -1.0f) {
     p.font_size = font_size;
@@ -556,8 +556,8 @@ FontAtlasBrush& FontAtlasBrush::set_maybe(const Pos3f& pos,float font_size,const
   return *this;
 }
 
-FontAtlasBrush& FontAtlasBrush::set_maybe(const Pos3f& pos,const Color4f& font_color) {
-  set_all_pos(pos);
+FontAtlasBrush& FontAtlasBrush::set(const Pos3f& pos,const Color4f& font_color) {
+  set_pos(pos);
 
   if(font_color != ColorConsts::kUnset) {
     p.font_color = font_color;
@@ -566,43 +566,43 @@ FontAtlasBrush& FontAtlasBrush::set_maybe(const Pos3f& pos,const Color4f& font_c
   return *this;
 }
 
-FontAtlasBrush& FontAtlasBrush::set_maybe(const Pos3f& pos,const DrawTextParams& dtp) {
-  set_all_pos(pos);
+FontAtlasBrush& FontAtlasBrush::set(const Pos3f& pos,const DrawTextParams& p_p) {
+  set_pos(pos);
 
-  if(dtp.font_size != -1.0f) {
-    p.font_size = dtp.font_size;
+  if(p_p.font_size != -1.0f) {
+    p.font_size = p_p.font_size;
   }
-  if(dtp.font_spacing != SizeConsts::kUnset2f) {
-    p.font_spacing = dtp.font_spacing;
+  if(p_p.font_spacing != SizeConsts::kUnset2f) {
+    p.font_spacing = p_p.font_spacing;
   }
-  if(dtp.font_color != ColorConsts::kUnset) {
-    p.font_color = dtp.font_color;
+  if(p_p.font_color != ColorConsts::kUnset) {
+    p.font_color = p_p.font_color;
   }
-  if(dtp.bg_color != ColorConsts::kUnset) {
-    p.bg_color = dtp.bg_color;
-  }
-
-  if(dtp.rune_size != SizeConsts::kUnset2f) {
-    p.rune_size = dtp.rune_size;
-  }
-  if(dtp.rune_scale != 1.0f) {
-    p.rune_scale = dtp.rune_scale;
-  }
-  if(dtp.rune_scales != SizeConsts::kUnset2f) {
-    p.rune_scales = dtp.rune_scales;
+  if(p_p.bg_color != ColorConsts::kUnset) {
+    p.bg_color = p_p.bg_color;
   }
 
-  if(dtp.rot_angle != 0.0f) {
-    p.rot_angle = dtp.rot_angle;
+  if(p_p.rune_size != SizeConsts::kUnset2f) {
+    p.rune_size = p_p.rune_size;
   }
-  if(dtp.rot_pivot != DrawParams::kDefaultRotationPivot) {
-    p.rot_pivot = dtp.rot_pivot;
+  if(p_p.rune_scale != 1.0f) {
+    p.rune_scale = p_p.rune_scale;
   }
-  if(dtp.rot_offset != PosConsts::kUnset3f) {
-    p.rot_offset = dtp.rot_offset;
+  if(p_p.rune_scales != SizeConsts::kUnset2f) {
+    p.rune_scales = p_p.rune_scales;
   }
-  if(dtp.rot_axis != DrawParams::kDefaultRotationAxis) {
-    p.rot_axis = dtp.rot_axis;
+
+  if(p_p.rot_angle != 0.0f) {
+    p.rot_angle = p_p.rot_angle;
+  }
+  if(p_p.rot_pivot != DrawParams::kDefaultRotationPivot) {
+    p.rot_pivot = p_p.rot_pivot;
+  }
+  if(p_p.rot_offset != PosConsts::kUnset3f) {
+    p.rot_offset = p_p.rot_offset;
+  }
+  if(p_p.rot_axis != DrawParams::kDefaultRotationAxis) {
+    p.rot_axis = p_p.rot_axis;
   }
 
   return *this;
@@ -620,9 +620,9 @@ FontAtlasBrush& FontAtlasBrush::set_font(FontAtlas& font) {
   return *this;
 }
 
-FontAtlasBrush& FontAtlasBrush::set_all_pos(const Pos3f& pos) {
-  init_pos = pos;
-  this->pos = pos;
+FontAtlasBrush& FontAtlasBrush::set_pos(const Pos3f& p_pos) {
+  init_pos = p_pos;
+  pos = p_pos;
 
   return *this;
 }
@@ -638,9 +638,9 @@ FontAtlasBrush& FontAtlasBrush::set_params(const FontAtlasStyle& font) {
   return *this;
 }
 
-FontAtlasBrush& FontAtlasBrush::set_params_maybe(const PrintParams& pp) {
+FontAtlasBrush& FontAtlasBrush::set_params(const PrintParams& pp) {
   if(pp.pos != PosConsts::kUnset3f) {
-    set_all_pos(pp.pos);
+    set_pos(pp.pos);
   }
   if(pp.font_size != -1.0f) {
     p.font_size = pp.font_size;

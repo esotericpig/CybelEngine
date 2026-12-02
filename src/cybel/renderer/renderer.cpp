@@ -402,7 +402,7 @@ Renderer& Renderer::draw_text(const FontAtlasStyle& font,std::string_view text,c
   font_atlas_brush_
       .reset_params()
       .set_font_style(asset_man_,font)
-      .set_maybe(pos,font_size,font_color)
+      .set(pos,font_size,font_color)
       .print(text);
 
   return *this;
@@ -413,7 +413,7 @@ Renderer& Renderer::draw_text(const FontAtlasStyle& font,std::string_view text,c
   font_atlas_brush_
       .reset_params()
       .set_font_style(asset_man_,font)
-      .set_maybe(pos,font_color)
+      .set(pos,font_color)
       .print(text);
 
   return *this;
@@ -424,7 +424,7 @@ Renderer& Renderer::draw_text(const FontAtlasStyle& font,std::string_view text,c
   font_atlas_brush_
       .reset_params()
       .set_font_style(asset_man_,font)
-      .set_maybe(pos,p)
+      .set(pos,p)
       .print(text);
 
   return *this;
@@ -435,7 +435,7 @@ Renderer& Renderer::draw_text(const FontAtlasStyle& font,char32_t rune,const Pos
   font_atlas_brush_
       .reset_params()
       .set_font_style(asset_man_,font)
-      .set_maybe(pos,font_size,font_color)
+      .set(pos,font_size,font_color)
       .print(rune);
 
   return *this;
@@ -446,7 +446,7 @@ Renderer& Renderer::draw_text(const FontAtlasStyle& font,char32_t rune,const Pos
   font_atlas_brush_
       .reset_params()
       .set_font_style(asset_man_,font)
-      .set_maybe(pos,font_color)
+      .set(pos,font_color)
       .print(rune);
 
   return *this;
@@ -457,7 +457,7 @@ Renderer& Renderer::draw_text(const FontAtlasStyle& font,char32_t rune,const Pos
   font_atlas_brush_
       .reset_params()
       .set_font_style(asset_man_,font)
-      .set_maybe(pos,p)
+      .set(pos,p)
       .print(rune);
 
   return *this;
@@ -468,7 +468,7 @@ Renderer& Renderer::draw_text(FontAtlas& font,std::string_view text,const Pos3f&
   font_atlas_brush_
       .reset_params()
       .set_font(font)
-      .set_maybe(pos,font_size,font_color)
+      .set(pos,font_size,font_color)
       .print(text);
 
   return *this;
@@ -479,7 +479,7 @@ Renderer& Renderer::draw_text(FontAtlas& font,std::string_view text,const Pos3f&
   font_atlas_brush_
       .reset_params()
       .set_font(font)
-      .set_maybe(pos,p)
+      .set(pos,p)
       .print(text);
 
   return *this;
@@ -490,7 +490,7 @@ Renderer& Renderer::draw_text(FontAtlas& font,char32_t rune,const Pos3f& pos,flo
   font_atlas_brush_
       .reset_params()
       .set_font(font)
-      .set_maybe(pos,font_size,font_color)
+      .set(pos,font_size,font_color)
       .print(rune);
 
   return *this;
@@ -500,7 +500,7 @@ Renderer& Renderer::draw_text(FontAtlas& font,char32_t rune,const Pos3f& pos,con
   font_atlas_brush_
       .reset_params()
       .set_font(font)
-      .set_maybe(pos,p)
+      .set(pos,p)
       .print(rune);
 
   return *this;
@@ -511,7 +511,7 @@ Renderer& Renderer::draw_rtext(const FontAtlasStyle& font,std::string_view rtext
   font_atlas_brush_
       .reset_params()
       .set_font_style(asset_man_,font)
-      .set_maybe(pos,font_size,font_color)
+      .set(pos,font_size,font_color)
       .print_rt(rtext);
 
   return *this;
@@ -522,7 +522,7 @@ Renderer& Renderer::draw_rtext(const FontAtlasStyle& font,std::string_view rtext
   font_atlas_brush_
       .reset_params()
       .set_font_style(asset_man_,font)
-      .set_maybe(pos,font_color)
+      .set(pos,font_color)
       .print_rt(rtext);
 
   return *this;
@@ -533,7 +533,7 @@ Renderer& Renderer::draw_rtext(const FontAtlasStyle& font,std::string_view rtext
   font_atlas_brush_
       .reset_params()
       .set_font_style(asset_man_,font)
-      .set_maybe(pos,p)
+      .set(pos,p)
       .print_rt(rtext);
 
   return *this;
@@ -544,7 +544,7 @@ Renderer& Renderer::draw_rtext(FontAtlas& font,std::string_view rtext,const Pos3
   font_atlas_brush_
       .reset_params()
       .set_font(font)
-      .set_maybe(pos,font_size,font_color)
+      .set(pos,font_size,font_color)
       .print_rt(rtext);
 
   return *this;
@@ -555,7 +555,7 @@ Renderer& Renderer::draw_rtext(FontAtlas& font,std::string_view rtext,const Pos3
   font_atlas_brush_
       .reset_params()
       .set_font(font)
-      .set_maybe(pos,p)
+      .set(pos,p)
       .print_rt(rtext);
 
   return *this;
@@ -564,7 +564,7 @@ Renderer& Renderer::draw_rtext(FontAtlas& font,std::string_view rtext,const Pos3
 FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f& pos,float font_size,
                                           const Color4f& font_color) {
   FontAtlasBrush brush{*this,asset_man_,font};
-  brush.set_maybe(pos,font_size,font_color);
+  brush.set(pos,font_size,font_color);
 
   return brush;
 }
@@ -572,7 +572,7 @@ FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f
 FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f& pos,
                                           const Color4f& font_color) {
   FontAtlasBrush brush{*this,asset_man_,font};
-  brush.set_maybe(pos,font_color);
+  brush.set(pos,font_color);
 
   return brush;
 }
@@ -580,7 +580,7 @@ FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f
 FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f& pos,
                                           const DrawTextParams& p) {
   FontAtlasBrush brush{*this,asset_man_,font};
-  brush.set_maybe(pos,p);
+  brush.set(pos,p);
 
   return brush;
 }
@@ -588,14 +588,14 @@ FontAtlasBrush Renderer::font_atlas_brush(const FontAtlasStyle& font,const Pos3f
 FontAtlasBrush Renderer::font_atlas_brush(FontAtlas& font,const Pos3f& pos,float font_size,
                                           const Color4f& font_color) {
   FontAtlasBrush brush{*this,font};
-  brush.set_maybe(pos,font_size,font_color);
+  brush.set(pos,font_size,font_color);
 
   return brush;
 }
 
 FontAtlasBrush Renderer::font_atlas_brush(FontAtlas& font,const Pos3f& pos,const DrawTextParams& p) {
   FontAtlasBrush brush{*this,font};
-  brush.set_maybe(pos,p);
+  brush.set(pos,p);
 
   return brush;
 }
